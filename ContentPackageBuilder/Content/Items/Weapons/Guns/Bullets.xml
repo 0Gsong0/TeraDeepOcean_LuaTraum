@@ -13,7 +13,7 @@
     <Body width="40" height="14" density="1" />
     <Pickable slots="Any" msg="ItemMsgPickUpSelect" />
     <!-- 每堆最多 60 发，新生成时为 30 发。 -->
-    <TLAmmoStackComponent capacity="60" roundcount="30" />
+    <TLAmmoStackComponent capacity="60" roundcount="30" projectile="556NATO_B" />
   </Item>
   <Item name="5.56×45mm NATO 穿甲散弹"
       identifier="tl_loose_556nato_ap"
@@ -24,7 +24,7 @@
     <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/Bullets/bullet.png" sourcerect="33,100,57,15" origin="0.5,0.5" />
     <Body width="40" height="14" density="1" />
     <Pickable slots="Any" msg="ItemMsgPickUpSelect" />
-    <TLAmmoStackComponent capacity="60" roundcount="30" />
+    <TLAmmoStackComponent capacity="60" roundcount="30" projectile="tl_556nato_ap_projectile" />
   </Item>
   <!-- 独立测试弹匣。rounds 从匣底写到匣顶，悬停时应只看到「匣顶：5.56×45mm NATO 穿甲散弹」。 -->
   <Item name="5.56×45mm 混装测试弹匣"
@@ -36,7 +36,93 @@
     <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="383,501,211,369" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="383,501,211,369" origin="0.5,0.5" />
     <Body width="80" height="107" density="10" />
-    <Pickable slots="Any" msg="ItemMsgPickUpSelect" />
-    <TLMagazineComponent capacity="30" allowedammo="tl_loose_556nato_ball,tl_loose_556nato_ap" rounds="" />
+    <Holdable slots="Any,RightHand+LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
+    <!-- 供原版发射路径使用。匣顶待发弹由插件准备，完整弹序仍保存在弹匣组件里。 -->
+    <ItemContainer capacity="1" maxstacksize="1" hideitems="true" drawinventory="false" canbeselected="false">
+      <Containable items="556NATO_B,tl_556nato_ap_projectile" />
+    </ItemContainer>
+    <TLMagazineComponent capacity="30"
+                         allowedammo="tl_loose_556nato_ball,tl_loose_556nato_ap"
+                         rounds=""
+                         nativefeed="true"
+                         drawhudwhenequipped="true" />
+  </Item>
+  <!-- 穿甲散弹发射后生成的短生命周期弹丸。 -->
+  <Item name="5.56 穿甲弹丸" identifier="tl_556nato_ap_projectile"
+        category="Equipment" hideinmenus="true" scale="0.5">
+    <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/Bullets/bullet.png"
+            sourcerect="33,100,57,15" origin="0.5,0.5" />
+    <Body width="40" height="14" density="1" />
+    <Projectile characterusable="false" hitscan="true" hitscancount="1"
+                maxtargetstohit="1" removeonhit="true">
+      <ParticleEmitter particle="tracerfirearm" particleamount="1"
+                       colormultiplier="125,210,255,175" scalemultiplier="1,0.6" />
+      <Attack structuredamage="1" itemdamage="9" penetration="0.6">
+        <Affliction identifier="gunshotwound" strength="42" />
+      </Attack>
+    </Projectile>
+  </Item>
+
+  <!-- AK101 单发测试版。原有枪械配置仍可作为原版发射流程的对照。 -->
+  <Item name="AK101 单发测试枪" identifier="tl_ak101_single_test"
+        category="Weapon" tags="mediumitem,weapon,gun"
+        isshootable="true" requireaimtouse="true" scale="0.08">
+    <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/WeaponsIcon.png"
+                   sourcerect="0,0,242,115" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png"
+            sourcerect="4,-2,1889,408" depth="0.55" origin="0.5,0.5" />
+    <Body width="229" height="100" density="22" />
+    <Holdable slots="Any,RightHand+LeftHand" controlpose="true"
+              holdpos="57,-11" handle1="-385,-47" handle2="15,63"
+              holdangle="-45" aimpos="72,-3" msg="ItemMsgPickUpSelect" />
+
+    <!-- 发射确认后播放这里直接配置的枪声和枪口粒子。 -->
+    <RangedWeapon reload="0.75" barrelpos="899,96" weapondamagemodifier="1"
+                  spread="0" unskilledspread="0" holdtrigger="false"
+                  drawhudwhenequipped="true" crosshairscale="0.25">
+      <Crosshair texture="Content/Items/Weapons/Crosshairs.png" sourcerect="0,256,256,256" />
+      <CrosshairPointer texture="Content/Items/Weapons/Crosshairs.png" sourcerect="256,256,256,256" />
+      <Sound type="OnUse" file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101开火.ogg" range="3000" />
+      <ParticleEmitter particle="muzzleflash" anglemin="-14" anglemax="26"
+                       velocitymin="0" velocitymax="0" particleamount="1" colormultiplier="229,221,215,255" />
+    </RangedWeapon>
+    <ItemContainer capacity="1" maxstacksize="1" hideitems="false">
+      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56" />
+    </ItemContainer>
+    <!--`PerShotSync` 走逐发请求和服务端确认，`Native` 放行原版 RangedWeapon.Use。省略配置时默认使用 PerShotSync-->
+    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="PerShotSync" />
+  </Item>
+
+  <!-- AK101 连发测试版。使用隐藏供弹槽把混装弹匣接入原版发射。 -->
+  <Item name="AK101 连发测试枪" identifier="tl_ak101_auto_test"
+        category="Weapon" tags="mediumitem,weapon,gun"
+        isshootable="true" requireaimtouse="true" scale="0.08">
+    <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/WeaponsIcon.png"
+                   sourcerect="0,0,242,115" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png"
+            sourcerect="4,-2,1889,408" depth="0.55" origin="0.5,0.5" />
+    <Body width="229" height="100" density="22" />
+    <Holdable slots="Any,RightHand+LeftHand" controlpose="true"
+              holdpos="57,-11" handle1="-385,-47" handle2="15,63"
+              holdangle="-45" aimpos="72,-3" msg="ItemMsgPickUpSelect" />
+
+    <RangedWeapon reload="0.135" barrelpos="899,96" weapondamagemodifier="1"
+                  spread="5" unskilledspread="30" holdtrigger="true"
+                  drawhudwhenequipped="true" crosshairscale="0.25">
+      <Crosshair texture="Content/Items/Weapons/Crosshairs.png" sourcerect="0,256,256,256" />
+      <CrosshairPointer texture="Content/Items/Weapons/Crosshairs.png" sourcerect="256,256,256,256" />
+      <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101开火2.ogg" range="3000" type="OnUse"/>
+      <ParticleEmitter particle="muzzleflash" anglemin="-14" anglemax="26"
+                       velocitymin="0" velocitymax="0" particleamount="1" colormultiplier="229,221,215,255" />
+      <RequiredItems items="tl_test_magazine_556" type="Contained" msg="ItemMsgAmmoRequired" />
+      <!--请勿使用<Use />。会导致原版固定弹种补弹，和插件争用同一格。-->
+    </RangedWeapon>
+
+    <!-- 新枪预装一个空混装弹匣，可取下后用现有散弹堆装填。 -->
+    <ItemContainer capacity="1" maxstacksize="1" hideitems="false" SpawnWithId="tl_test_magazine_556"
+                   containedstateindicatorstyle="bullet" containedstateindicatorslot="0">
+      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56" />
+    </ItemContainer>
+    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native" />
   </Item>
 </Items>

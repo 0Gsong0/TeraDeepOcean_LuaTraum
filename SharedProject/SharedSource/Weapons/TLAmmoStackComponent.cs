@@ -35,10 +35,28 @@ namespace TeraDeepOcean
             get => roundCount;
             private set => roundCount = Math.Clamp(value, 0, Capacity);
         }
+        /// <summary>读取每堆容量，让组件初始化和退弹规划使用相同规则。</summary>
+        internal static int ReadCapacity(ContentXElement element) => Math.Clamp(element.GetAttributeInt("capacity", DefaultCapacity), 1, MaximumCapacity);
         public TLAmmoStackComponent(Item item, ContentXElement element) : base(item, element)
         {
-            Capacity = Math.Clamp(element.GetAttributeInt("capacity", DefaultCapacity), 1, MaximumCapacity);
+            Capacity = ReadCapacity(element);
             RoundCount = roundCount;
+        }
+        /// <summary>根据弹匣里的散弹 ID 查找实际射弹预制体。</summary>
+        /// <param name="ammoType">散弹堆的预制体 ID，也是弹匣保存的弹种。</param>
+        /// <returns>射弹预制体。配置缺失或引用无效时返回 null。</returns>
+        internal static ItemPrefab? FindProjectilePrefab(Identifier ammoType)
+        {
+            // ammoPrefab 是散弹预制体，读取过程不依赖仍在场上的散弹物品。
+            if (!ItemPrefab.Prefabs.TryGet(ammoType, out ItemPrefab? ammoPrefab))
+            {
+                return null;
+            }
+            // config 是散弹预制体下的 TLAmmoStackComponent 节点。
+            ContentXElement? config = ammoPrefab.ConfigElement.GetChildElement(nameof(TLAmmoStackComponent));
+            // projectileId 是要创建的弹丸物品 ID。
+            Identifier projectileId = config?.GetAttributeIdentifier("projectile", Identifier.Empty) ?? Identifier.Empty;
+            return !projectileId.IsEmpty && ItemPrefab.Prefabs.TryGet(projectileId, out ItemPrefab? projectile) ? projectile : null;
         }
         /// <summary>
         /// 在单机或服务器的游戏线程上提交新的发数。

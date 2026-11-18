@@ -7,7 +7,7 @@ using System.Xml.Linq;
 
 namespace TeraDeepOcean
 {
-    public sealed class TLMagazineComponent : ItemComponent, IServerSerializable
+    public sealed partial class TLMagazineComponent : ItemComponent, IServerSerializable
     {
         private const int DefaultCapacity = 30;
         private const int MaximumCapacity = 999;
@@ -15,18 +15,38 @@ namespace TeraDeepOcean
         private const string RoundsAttribute = "rounds";
         // 白名单存放散弹物品的预制体 ID，例如 tl_loose_556nato_ball。
         private readonly Identifier[] allowedAmmo;
+        // 开启后，弹匣的原版主容器作为隐藏的单发供弹槽。
+        private readonly bool nativeFeed;
         /// <summary>
         /// 实际装填弹药
         /// 单机或服务器使用的完整供弹顺序。每发只占一个 Identifier。
         /// </summary>
         private readonly List<Identifier> rounds = new();
-        // 联机客户端从组件事件收到的匣顶弹种。Empty 表示空匣。
-        private Identifier syncedTopAmmo = Identifier.Empty;
         /// <summary>弹匣容量，供装填逻辑使用。</summary>
         public int Capacity { get; }
         /// <summary>单机或服务器装填时使用的剩余空间。</summary>
         internal int FreeSpace => Capacity - rounds.Count;
+
+        /// <summary>原版枪械从弹匣的主物品栏取弹。单格供弹槽只存放当前待发弹。</summary>
+        internal Inventory? NativeFeedInventory => nativeFeed && Item.OwnInventory is { Capacity: 1 } inventory
+            ? inventory
+            : null;
 #if CLIENT
+        // 联机客户端从同一个弹匣事件取得匣顶弹种和剩余发数。
+        private bool hasAmmoSnapshot;
+        private Identifier syncedTopAmmo = Identifier.Empty;
+        private int syncedRoundCount;
+
+        // 本机已请求装填，收到旧的空匣快照时也继续等待非空快照。
+        private bool waitingForLoadSync;
+
+        /// <summary>客户端可以依据已收到的空匣快照过滤发包。</summary>
+        internal bool IsKnownEmpty =>
+            hasAmmoSnapshot && syncedRoundCount == 0 && !waitingForLoadSync;
+
+        /// <summary>本机提交装填后，暂时把空匣判断交给专服。</summary>
+        internal void OnLocalLoadingRequested() => waitingForLoadSync = true;
+
         /// <summary>在潜艇编辑器中按匣底到匣顶编辑弹种，最后一项是匣顶。</summary>
         [Editable]
         public string EditorRounds
@@ -41,7 +61,7 @@ namespace TeraDeepOcean
 
                 // 接受中英文逗号。清空文本框会清空弹匣。
                 ReplaceRounds((value ?? string.Empty).Replace('，', ',').ToIdentifiers());
-                SyncTopAmmo();
+                SyncAmmoState();
             }
         }
 #endif
@@ -64,6 +84,7 @@ namespace TeraDeepOcean
         {
             Capacity = Math.Clamp(element.GetAttributeInt("capacity", DefaultCapacity), 1, MaximumCapacity);
             allowedAmmo = element.GetAttributeIdentifierArray("allowedammo", Array.Empty<Identifier>());
+            nativeFeed = element.GetAttributeBool("nativefeed", false);
             ReadRounds(element);
         }
         /// <summary>从预制体或存档读取弹序。缺少属性时保留已有初始值。</summary>
@@ -111,13 +132,13 @@ namespace TeraDeepOcean
             }
             if (synchronize)
             {
-                SyncTopAmmo();
+                SyncAmmoState();
             }
             return true;
         }
         /// <summary>取出匣顶一发。调用方先确认该发可以放入背包或用于开火。</summary>
         /// <param name="ammoType">成功取出的弹种，失败时为空。</param>
-        /// <param name="synchronize">是否立即刷新匣顶显示。</param>
+        /// <param name="synchronize">是否立即同步剩余发数和匣顶弹种。</param>
         public bool TryPopRound(out Identifier ammoType, bool synchronize = true)
         {
             ammoType = Identifier.Empty;
@@ -130,7 +151,7 @@ namespace TeraDeepOcean
             rounds.RemoveAt(topIndex);
             if (synchronize)
             {
-                SyncTopAmmo();
+                SyncAmmoState();
             }
             return true;
         }
@@ -167,9 +188,10 @@ namespace TeraDeepOcean
         internal bool Accepts(Identifier ammoType) => !ammoType.IsEmpty && allowedAmmo.Contains(ammoType);
         /// <summary>只有单机或服务器能修改真实供弹顺序。</summary>
         private bool CanChangeContents() => GameMain.NetworkMember is not { IsClient: true } && !Item.Removed && !Item.IsInRemoveQueue;
-        /// <summary>服务器排入匣顶事件，单机直接刷新当前提示。</summary>
-        internal void SyncTopAmmo()
+        /// <summary>服务器排入弹匣状态事件，客户端刷新当前悬停提示。</summary>
+        internal void SyncAmmoState()
         {
+            TLNativeMagazineFeed.QueueRefresh(this);
 #if SERVER
             if (GameMain.Server is not null && CanChangeContents())
             {
@@ -183,28 +205,42 @@ namespace TeraDeepOcean
 #endif
         }
 #if SERVER
-        /// <summary>发送时读取当前匣顶，只写一个弹种 ID。</summary>
+        /// <summary>发送当前匣顶弹种和剩余总发数。</summary>
         public void ServerEventWrite(IWriteMessage msg, Client c, NetEntityEvent.IData? extraData = null)
         {
             msg.WriteIdentifier(TopAmmoType);
-        } 
-#endif
-        /// <summary>接收服务器的匣顶弹种，并刷新正在显示的物品提示。</summary>
+            msg.WriteRangedInteger(rounds.Count, 0, MaximumCapacity);
+        }
+#elif CLIENT
+        /// <summary>接收服务器的弹匣状态，并刷新正在显示的物品提示。</summary>
         public void ClientEventRead(IReadMessage msg, float sendingTime)
         {
-            syncedTopAmmo = msg.ReadIdentifier();
-            SyncTopAmmo();
+            Identifier topAmmo = msg.ReadIdentifier();
+            int roundCount = msg.ReadRangedInteger(0, MaximumCapacity);
+
+            syncedTopAmmo = topAmmo;
+            syncedRoundCount = roundCount;
+            hasAmmoSnapshot = true;
+            if (roundCount > 0) { waitingForLoadSync = false; }
+            SyncAmmoState();
         }
-#if CLIENT
-        /// <summary>在物品悬停提示中显示最上面一发的名称。</summary>
+
+        /// <summary>悬停时显示剩余发数、容量和匣顶弹种。</summary>
         public override void AddTooltipInfo(ref LocalizedString name, ref LocalizedString description)
         {
-            Identifier topAmmoType = TopAmmoType;
-            if (topAmmoType.IsEmpty)
+            bool isMultiplayerClient = GameMain.NetworkMember is { IsClient: true };
+            if (isMultiplayerClient && !hasAmmoSnapshot)
             {
-                description += "\n匣顶弹药类型：空";
+                description += $"\n剩余弹药：— / {Capacity}";
                 return;
             }
+
+            int roundCount = isMultiplayerClient ? syncedRoundCount : rounds.Count;
+            description += $"\n剩余弹药：{roundCount} / {Capacity}";
+
+            Identifier topAmmoType = TopAmmoType;
+            if (topAmmoType.IsEmpty) { return; }
+
             // 优先显示散弹预制体的本地化名称，找不到时显示其 ID。
             string ammoName = ItemPrefab.Prefabs.TryGet(topAmmoType, out ItemPrefab? prefab)
                 ? prefab.Name.Value

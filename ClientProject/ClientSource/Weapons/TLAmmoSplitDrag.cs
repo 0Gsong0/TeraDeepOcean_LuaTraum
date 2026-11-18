@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using HarmonyLib;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -60,7 +60,7 @@ internal static class TLAmmoSplitDrag
             {
                 // 拆分和合并接管松手，整堆移到其他位置时保留原版双击行为。
                 if (PlayerInput.PrimaryMouseButtonClicked() &&
-                    (drag.IsPartial || GetMergeTarget(drag.Source, GetHoveredSlot()) is not null))
+                    (drag.IsPartial || GetAmmoDropTarget(drag.Source, GetHoveredSlot()) is not null))
                 {
                     Inventory.doubleClickedItems.Clear();
                 }
@@ -136,7 +136,7 @@ internal static class TLAmmoSplitDrag
         Inventory.SlotReference? dropSlot = PlayerInput.PrimaryMouseButtonClicked()
             ? GetHoveredSlot()
             : null;
-        Item? mergeTarget = GetMergeTarget(drag.Source, dropSlot);
+        Item? mergeTarget = GetAmmoDropTarget(drag.Source, dropSlot);
 
         if (!drag.IsPartial && mergeTarget is null)
         {
@@ -169,18 +169,22 @@ internal static class TLAmmoSplitDrag
         return selectedSlot;
     }
 
-    /// <summary>识别需要接管拖放的同弹种目标。具体合并条件由服务端校验。</summary>
-    private static Item? GetMergeTarget(Item source, Inventory.SlotReference? dropSlot)
+    /// <summary>识别需要接管原版拖放的弹匣或同弹种散弹堆。</summary>
+    private static Item? GetAmmoDropTarget(Item source, Inventory.SlotReference? dropSlot)
     {
         Item? target = dropSlot?.ParentInventory.GetItemAt(dropSlot.SlotIndex);
-        if (target is null ||
-            target == source ||
-            target.Prefab.Identifier != source.Prefab.Identifier ||
-            target.GetComponent<TLAmmoStackComponent>() is null)
+        if (target is null ||target == source)
         {
             return null;
         }
-
+        if (target.GetComponent<TLMagazineComponent>() is not null)
+        {
+            return target;
+        }
+        if (target.Prefab.Identifier != source.Prefab.Identifier || target.GetComponent<TLAmmoStackComponent>() is null)
+        {
+            return null;
+        }
         return target;
     }
 
@@ -213,6 +217,8 @@ internal static class TLAmmoSplitDrag
 
         if (GameMain.Client is { connected: true })
         {
+            // 装填请求还在传输时，避免射击预检误用旧的空匣快照。
+            mergeTarget?.GetComponent<TLMagazineComponent>()?.OnLocalLoadingRequested();
             Plugin.Network.Send(TLNetworkHeader.AmmoSplitRequest, request);
         }
         else if (GameMain.NetworkMember is null)

@@ -35,6 +35,11 @@ namespace TeraDeepOcean
         ElevatorPanelReply = 33,
         // 客户端请求拆分散弹或合并到指定弹药堆。
         AmmoSplitRequest = 34,
+        MagazineUnloadRequest = 35,
+        MagazineUnloadRejected = 36,
+        // 可靠单发的开火意图和服务端结算结果。
+        FirearmShotRequest = 37,
+        FirearmShotReply = 38,
     }
     // 提交配置和下发配置
     [NetworkSerialize]

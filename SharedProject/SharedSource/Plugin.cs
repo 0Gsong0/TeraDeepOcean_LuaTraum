@@ -28,6 +28,7 @@ public partial class Plugin : IBarotraumaPlugin
         TLCybNoticeBridge.RegisterHandlers();
         TLElevatorCallNetwork.RegisterHandlers();
         TLElevatorUiNetwork.RegisterHandlers();
+        TLMagazineUnloading.RegisterHandlers();
 #if SERVER
         // 服务器读取自己的配置文件。
         TLConfigService.LoadLocal();
@@ -40,6 +41,8 @@ public partial class Plugin : IBarotraumaPlugin
 #endif
 
         Harmony harmony = HarmonyProvider.GetHarmony();
+        TLPerShotFirearmShooting.Init(harmony);
+        TLNativeMagazineFeed.Init(harmony);
         TLCharacterControlSystem.Init(harmony);
         TLCybInstallSystem.Reset();
         TLCybDamageSystem.Reset();
@@ -69,6 +72,7 @@ public partial class Plugin : IBarotraumaPlugin
     public void Dispose()
     {
         DisposeProjectSpecific();
+        TLNativeMagazineFeed.Clear();
         TLLinkedMotionSystem.Clear();
         TLCybInstallSystem.Reset();
         TLCybDamageSystem.Reset();

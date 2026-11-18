@@ -117,13 +117,23 @@ internal static class TLAmmoSplit
 
         if (targetItem is not null)
         {
+            // 确认目标仍在请求指定的物品栏里，并且玩家可以操作它。
             if (targetItem == source ||
                 targetItem.Removed ||
                 targetItem.IsInRemoveQueue ||
                 targetItem.ParentInventory != target ||
-                !player.CanInteractWith(targetItem) ||
-                targetItem.GetComponent<TLAmmoStackComponent>() is not { } targetStack ||
-                !CanMerge(sourceStack, targetStack))
+                !player.CanInteractWith(targetItem))
+            {
+                return false;
+            }
+
+            // 弹匣走装填逻辑。普通同弹种散弹堆仍走合并逻辑。
+            if (targetItem.GetComponent<TLMagazineComponent>() is { } magazine)
+            {
+                return TLMagazineLoading.TryLoad(sourceStack, magazine, request.RequestedRoundCount, spawner);
+            }
+
+            if (targetItem.GetComponent<TLAmmoStackComponent>() is not { } targetStack || !CanMerge(sourceStack, targetStack))
             {
                 return false;
             }
