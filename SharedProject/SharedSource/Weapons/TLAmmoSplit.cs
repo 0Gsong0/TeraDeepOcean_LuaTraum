@@ -130,7 +130,7 @@ internal static class TLAmmoSplit
             // 弹匣走装填逻辑。普通同弹种散弹堆仍走合并逻辑。
             if (targetItem.GetComponent<TLMagazineComponent>() is { } magazine)
             {
-                return TLMagazineLoading.TryLoad(sourceStack, magazine, request.RequestedRoundCount, spawner);
+                return TLMagazineHandLoading.TryBegin(player, sourceStack, magazine, request.RequestedRoundCount);
             }
 
             if (targetItem.GetComponent<TLAmmoStackComponent>() is not { } targetStack || !CanMerge(sourceStack, targetStack))

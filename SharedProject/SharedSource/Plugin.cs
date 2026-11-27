@@ -41,6 +41,7 @@ public partial class Plugin : IBarotraumaPlugin
 #endif
 
         Harmony harmony = HarmonyProvider.GetHarmony();
+        TLLoadingSkill.Init(harmony);
         TLPerShotFirearmShooting.Init(harmony);
         TLNativeMagazineFeed.Init(harmony);
         TLCharacterControlSystem.Init(harmony);
@@ -54,7 +55,10 @@ public partial class Plugin : IBarotraumaPlugin
         TLRtsNetwork.Init();
         TLRtsDeploymentCostSystem.Init();
         TLRtsDeploymentBridge.Init();
-        harmony.Patch(AccessTools.Method(typeof(GameSession), nameof(GameSession.Update), new[] { typeof(float) }),postfix: new HarmonyMethod(typeof(Plugin), nameof(UpdateRts)));
+        TLMagazineLoadingSound.RegisterHandlers();
+        TLMagazineLoadingIk.Init(harmony);
+        TLMagazineHandling.Init(harmony);
+        harmony.Patch(AccessTools.Method(typeof(GameSession), nameof(GameSession.Update), new[] { typeof(float) }),postfix: new HarmonyMethod(typeof(Plugin), nameof(TLUpdate)));
 
         InitProjectSpecific();
     }
@@ -62,11 +66,14 @@ public partial class Plugin : IBarotraumaPlugin
     public partial void InitProjectSpecific();
     partial void DisposeProjectSpecific();
 
-    private static void UpdateRts(float deltaTime)
+    private static void TLUpdate(float deltaTime)
     {
         TLLinkedMotionSystem.Update(deltaTime);
         TLRtsSystem.Update(deltaTime);
         TLRtsNetwork.Update(deltaTime);
+        // UpdateRts：复用项目已有的 GameSession.Update 回调。
+        TLMagazineHandLoading.Update(deltaTime);
+        TLMagazineUnloading.Update(deltaTime);
     }
 
     public void Dispose()
@@ -84,6 +91,9 @@ public partial class Plugin : IBarotraumaPlugin
         TLElevatorCallNetwork.Dispose();
         TLElevatorUiNetwork.Dispose();
         TLElevatorPanelRegistry.Clear();
+        TLMagazineHandLoading.Clear();
+        TLMagazineUnloading.Clear();
+        TLMagazineHandling.Clear();
 #if CLIENT
         TLRotationPivotPicker.Cancel();
 #endif

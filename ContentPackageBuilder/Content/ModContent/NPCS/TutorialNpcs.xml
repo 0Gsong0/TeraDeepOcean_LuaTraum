@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<npcsets>
+  <Override>
+    <npcset identifier="tl_tutorial">
+      <npc identifier="tl_tutorial_assistant" job="Captain" behavior="Passive" healthmultiplier="5">
+        <Character name="豹" speciesname="human" gender="female" race="Asian" headspriteid="8" hairindex="12" beardindex="0" moustacheindex="0" faceattachmentindex="0" personality="Fearful">
+          <job name="Captain" identifier="Captain">
+            <skill identifier="electrical" level="100" />
+            <skill identifier="mechanical" level="100" />
+            <skill identifier="weapons" level="100" />
+            <skill identifier="medical" level="100" />
+            <skill identifier="helm" level="100" />
+          </job>
+        </Character>
+        <ItemSet commonness="1">
+          <Item identifier="idcardplus1" equip="true" />
+          <Item identifier="var_leopard" equip="true" />
+        </ItemSet>
+      </npc>
+    </npcset>
+  </Override>
+</npcsets>

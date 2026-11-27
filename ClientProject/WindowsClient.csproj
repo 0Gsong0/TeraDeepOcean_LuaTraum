@@ -5,4 +5,8 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <Import Project="ClientItems.props" />
+  <ItemGroup>
+    <PackageReference Update="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.33.2" />
+    <PackageReference Update="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="1.15.33.2" />
+  </ItemGroup>
 </Project>

@@ -36,16 +36,58 @@
     <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="383,501,211,369" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="383,501,211,369" origin="0.5,0.5" />
     <Body width="80" height="107" density="10" />
-    <Holdable slots="Any,RightHand+LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
+    <!-- holdpos 是相对肩部的持握位置，单位为游戏像素。非零值会把手抬到指定位置。 -->
+    <!-- holdangle 调整弹匣角度，单位为度。handle1 是手在弹匣上的握点，随物品 scale 缩放。 -->
+    <!-- aimable=false 保持弹匣的固定姿势，方便后续在匣口叠加压弹动作。 -->
+    <Holdable slots="Any,RightHand,LeftHand" holdpos="25,-12" holdangle="0"
+              handle1="0,-60" aimable="false" msg="ItemMsgPickUpSelect" />
     <!-- 供原版发射路径使用。匣顶待发弹由插件准备，完整弹序仍保存在弹匣组件里。 -->
     <ItemContainer capacity="1" maxstacksize="1" hideitems="true" drawinventory="false" canbeselected="false">
       <Containable items="556NATO_B,tl_556nato_ap_projectile" />
     </ItemContainer>
+    <!--
+    | `loadinghandready="-110,200"` | 空手准备和收回时的目标位置 |
+    | `loadinghandtarget="0,155"` | 手靠近匣口后、开始下压前的目标位置 |
+    | `loadinghandpressed="0,100"` | 完成压入时的目标位置 |
+    | `loadingarmtorque="0.5"` | 上臂转向目标的力度倍率 |
+    | `loadinghandtorque="0.5"` | 前臂和手掌转向目标的力度倍率 |-->
     <TLMagazineComponent capacity="30"
-                         allowedammo="tl_loose_556nato_ball,tl_loose_556nato_ap"
-                         rounds=""
-                         nativefeed="true"
-                         drawhudwhenequipped="true" />
+                     allowedammo="tl_loose_556nato_ball,tl_loose_556nato_ap"
+                     rounds=""
+                     nativefeed="true"
+                     loadinghandready="-110,200"
+                     loadinghandtarget="0,155"
+                     loadinghandpressed="0,100"
+                     loadingarmtorque="3"
+                     loadinghandtorque="10"
+                     drawhudwhenequipped="true">
+
+      <!-- IK 位置相对弹匣中心，单位为缩放前的像素，Y 正方向向上。 -->
+      <!-- ready 是空手收回位置，target 是匣口位置，pressed 是完成压入的位置。 -->
+      <!-- 三个位置随弹匣的 scale、朝向和旋转变化，两项 torque 是关节力度倍率。 -->
+      <!-- 同一组件、同一 type 的声音构成一组，每次随机选择其中一条。 -->
+      <!-- range 为可听距离，volume 为音量倍率，loop=false 表示单次播放。 -->
+      <Sound type="OnUse"
+             file="Content/Items/Weapons/ShotgunLoad1.ogg"
+             selectionmode="Random"
+             range="500"
+             volume="1"
+             loop="false" />
+
+      <Sound type="OnUse"
+             file="Content/Items/Weapons/ShotgunLoad2.ogg"
+             selectionmode="Random"
+             range="500"
+             volume="1"
+             loop="false" />
+
+      <Sound type="OnUse"
+             file="Content/Items/Weapons/ShotgunLoad3.ogg"
+             selectionmode="Random"
+             range="500"
+             volume="1"
+             loop="false" />
+    </TLMagazineComponent>
   </Item>
   <!-- 穿甲散弹发射后生成的短生命周期弹丸。 -->
   <Item name="5.56 穿甲弹丸" identifier="tl_556nato_ap_projectile"

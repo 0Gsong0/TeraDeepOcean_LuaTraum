@@ -37,15 +37,19 @@ namespace TeraDeepOcean
         private Identifier syncedTopAmmo = Identifier.Empty;
         private int syncedRoundCount;
 
-        // 本机已请求装填，收到旧的空匣快照时也继续等待非空快照。
-        private bool waitingForLoadSync;
+        // 预留首发压弹和服务器回包的时间。
+        private double waitForLoadSyncUntil;
 
-        /// <summary>客户端可以依据已收到的空匣快照过滤发包。</summary>
         internal bool IsKnownEmpty =>
-            hasAmmoSnapshot && syncedRoundCount == 0 && !waitingForLoadSync;
+            hasAmmoSnapshot &&
+            syncedRoundCount == 0 &&
+            Timing.TotalTime >= waitForLoadSyncUntil;
 
-        /// <summary>本机提交装填后，暂时把空匣判断交给专服。</summary>
-        internal void OnLocalLoadingRequested() => waitingForLoadSync = true;
+        internal void OnLocalLoadingRequested()
+        {
+            waitForLoadSyncUntil = Timing.TotalTime + 2.0;
+            TLMagazineHandling.MarkRequested(this);
+        }
 
         /// <summary>在潜艇编辑器中按匣底到匣顶编辑弹种，最后一项是匣顶。</summary>
         [Editable]
@@ -85,6 +89,7 @@ namespace TeraDeepOcean
             Capacity = Math.Clamp(element.GetAttributeInt("capacity", DefaultCapacity), 1, MaximumCapacity);
             allowedAmmo = element.GetAttributeIdentifierArray("allowedammo", Array.Empty<Identifier>());
             nativeFeed = element.GetAttributeBool("nativefeed", false);
+            ReadLoadingIkSettings(element);
             ReadRounds(element);
         }
         /// <summary>从预制体或存档读取弹序。缺少属性时保留已有初始值。</summary>
@@ -210,6 +215,8 @@ namespace TeraDeepOcean
         {
             msg.WriteIdentifier(TopAmmoType);
             msg.WriteRangedInteger(rounds.Count, 0, MaximumCapacity);
+            WriteLoadingPose(msg);
+            msg.WriteBoolean(TLMagazineUnloading.IsUnloading(this));
         }
 #elif CLIENT
         /// <summary>接收服务器的弹匣状态，并刷新正在显示的物品提示。</summary>
@@ -217,11 +224,15 @@ namespace TeraDeepOcean
         {
             Identifier topAmmo = msg.ReadIdentifier();
             int roundCount = msg.ReadRangedInteger(0, MaximumCapacity);
+            ReadLoadingPose(msg);
+            syncedIsUnloading = msg.ReadBoolean();
+            TLMagazineHandling.OnStateReceived(this);
 
             syncedTopAmmo = topAmmo;
             syncedRoundCount = roundCount;
             hasAmmoSnapshot = true;
-            if (roundCount > 0) { waitingForLoadSync = false; }
+            // 空匣的装填已取消时，也立即结束本地等待首发入匣的状态。
+            if (roundCount > 0 || !syncedLoadingPose.HasValue) { waitForLoadSyncUntil = 0; }
             SyncAmmoState();
         }
 

@@ -6,6 +6,9 @@ using HarmonyLib;
 using Microsoft.Xna.Framework;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+#if CLIENT
+using Microsoft.Xna.Framework.Graphics;
+#endif
 
 namespace TeraDeepOcean;
 
@@ -88,8 +91,19 @@ internal static class TLPerShotFirearmShooting
     // 本地选中其他枪械或更换弹匣时，序号继续递增。
     private static uint nextSequence;
 
-    // 最近一次发包的枪和序号，用于收到拒绝时恢复本地开火检查。
-    private static (uint Sequence, TLFirearmComponent Gun)? lastLocalShot;
+    // 最近一次射击的序号、射手和枪械，用于恢复本地冷却并限定回执的显示对象。
+    private static (uint Sequence, Character Shooter, TLFirearmComponent Gun)? lastLocalShot;
+
+    /// <summary>一条短暂显示在原版准星上方的权威射击反馈。</summary>
+    /// <param name="Shooter">发起这次射击的本地角色。</param>
+    /// <param name="Gun">发起这次射击的枪械，切换武器后隐藏反馈。</param>
+    /// <param name="Text">命中结果或服务器拒绝原因。</param>
+    /// <param name="Color">命中、未命中和拒绝结果对应的文字颜色。</param>
+    /// <param name="HideAt">文字消失的游戏时间。</param>
+    private sealed record ShotFeedback(Character Shooter, Item Gun, string Text, Color Color, double HideAt);
+
+    // 每次有效回执替换上一条反馈，绘制时按 HideAt 清理。
+    private static ShotFeedback? shotFeedback;
 
     // 当前是否在回放服务端已经结算的弹丸实例。
     private static int replicaDepth;
@@ -118,6 +132,12 @@ internal static class TLPerShotFirearmShooting
             TLNetworkHeader.FirearmShotRequest, OnServerRequest);
 #elif CLIENT
         TLFirearmTracer.Init(harmony);
+
+        // 紧跟原版准星绘制，使用同一批屏幕坐标绘制回执文字。
+        harmony.Patch(
+            AccessTools.DeclaredMethod(typeof(RangedWeapon), nameof(RangedWeapon.DrawHUD),
+                [typeof(SpriteBatch), typeof(Character)]),
+            postfix: new HarmonyMethod(typeof(TLPerShotFirearmShooting), nameof(DrawShotFeedback)));
 
         harmony.Patch(
             AccessTools.DeclaredMethod(typeof(Character), nameof(Character.Control),
@@ -244,7 +264,7 @@ internal static class TLPerShotFirearmShooting
             var request = new TLFirearmShotRequest(
                 ++nextSequence, player.ID, gun.ID, magazineItem.ID, angle);
             firearm.NextLocalShotTime = Timing.TotalTime + weapon.Reload;
-            lastLocalShot = (request.Sequence, firearm);
+            lastLocalShot = (request.Sequence, player, firearm);
             Plugin.Network.Send(TLNetworkHeader.FirearmShotRequest, request);
         }
         else if (GameMain.NetworkMember is null)
@@ -252,9 +272,10 @@ internal static class TLPerShotFirearmShooting
             // 单机直接走权威校验，保留空匣等调试反馈。
             ushort magazineId = magazineItem?.ID ?? Entity.NullEntityID;
             var request = new TLFirearmShotRequest(++nextSequence, player.ID, gun.ID, magazineId, angle);
+            lastLocalShot = (request.Sequence, player, firearm);
             TLFirearmShotReply reply = ProcessShot(player, request);
             if ((Outcome)reply.Outcome == Outcome.Fired) { PlayShotEffects(gun, player); }
-            ShowReply(reply);
+            OnShotReply(reply);
         }
     }
 
@@ -314,6 +335,9 @@ internal static class TLPerShotFirearmShooting
     /// <summary>对最近一枪的发射前拒绝撤销本地估算，再显示回执。</summary>
     private static void OnShotReply(TLFirearmShotReply reply)
     {
+        // 在清理请求记录前保存显示内容，避免旧回执覆盖后来一枪的结果。
+        ShowReply(reply);
+
         if (lastLocalShot is { } sent && sent.Sequence == reply.Sequence)
         {
             lastLocalShot = null;
@@ -323,27 +347,79 @@ internal static class TLPerShotFirearmShooting
                 sent.Gun.NextLocalShotTime = 0;
             }
         }
-
-        ShowReply(reply);
     }
 
-    /// <summary>显示权威回执，便于核对混装顺序、命中和活力变化。</summary>
+    /// <summary>把最近一次射击的权威回执保存为准星文字。</summary>
     private static void ShowReply(TLFirearmShotReply reply)
     {
+        if (lastLocalShot is not { } sent || sent.Sequence != reply.Sequence ||
+            sent.Shooter != Character.Controlled)
+        {
+            return;
+        }
+
         string description = (Outcome)reply.Outcome switch
         {
-            Outcome.Fired when reply.VictimId != Entity.NullEntityID =>
-                $"#{reply.Sequence} {reply.AmmoType} 命中角色 {reply.VictimId}，活力减少 {reply.VitalityLost:0.0}",
-            Outcome.Fired => $"#{reply.Sequence} {reply.AmmoType} 已发射，未命中角色",
-            Outcome.Unavailable => "当前无法使用这把枪，或弹匣已更换。",
-            Outcome.BadAim => "瞄准角度无效。",
-            Outcome.Cooldown => "武器尚在冷却。",
-            Outcome.Empty => "弹匣已空。",
-            Outcome.InvalidProjectile => "散弹没有配置有效的 hitscan 弹丸。",
-            Outcome.Stale => "该射击序号已过期。",
-            _ => "原版弹丸结算异常，请查看日志。"
+            Outcome.Fired when reply.VictimId != Entity.NullEntityID => "命中",
+            Outcome.Fired => "未命中",
+            Outcome.Unavailable => "当前无法开火",
+            Outcome.BadAim => "瞄准角度无效",
+            Outcome.Cooldown => "武器冷却中",
+            Outcome.Empty => "弹匣已空",
+            Outcome.InvalidProjectile => "弹丸配置无效",
+            Outcome.Stale => "射击请求已过期",
+            _ => "射击结算异常"
         };
-        GUI.AddMessage(description, Color.LightGray, playSound: false);
+
+        // 命中仍沿用服务端的角色命中记录。墙体等场景碰撞显示为未命中。
+        Color color = (Outcome)reply.Outcome != Outcome.Fired ? Color.OrangeRed
+            : reply.VictimId != Entity.NullEntityID ? Color.LimeGreen : Color.LightGray;
+        shotFeedback = new ShotFeedback(sent.Shooter, sent.Gun.Item, description, color, Timing.TotalTime + 0.75);
+    }
+
+    /// <summary>在原版准星上方居中绘制反馈，收枪或切换角色时隐藏。</summary>
+    private static void DrawShotFeedback(RangedWeapon __instance, SpriteBatch spriteBatch, Character character)
+    {
+        if (shotFeedback is not { } feedback) { return; }
+        if (Timing.TotalTime >= feedback.HideAt || feedback.Gun.Removed || feedback.Shooter.Removed ||
+            GameMain.GameSession is not { IsRunning: true, RoundEnding: false })
+        {
+            shotFeedback = null;
+            return;
+        }
+
+        // 和原版准星使用相同的瞄准、手持及界面条件。
+        if (__instance.Item != feedback.Gun || character != feedback.Shooter ||
+            character != Character.Controlled || !character.IsKeyDown(InputType.Aim) || !character.CanAim ||
+            !character.HeldItems.Contains(feedback.Gun) || !GUI.HideCursor ||
+            GameMain.Instance.Paused || character.AnimController.IsHoldingToRope ||
+            character.ViewTarget is Item { Prefab.FocusOnSelected: true })
+        {
+            return;
+        }
+
+        // 枪口方向准星暂时隐藏时，跟随原版仍在显示的光标指针。
+        Vector2 crosshairPosition;
+        if (__instance.crosshairSprite is not null && __instance.crossHairPosDirtyTimer <= 0f)
+        {
+            crosshairPosition = __instance.crosshairPos;
+        }
+        else if (__instance.crosshairPointerSprite is not null)
+        {
+            crosshairPosition = __instance.crosshairPointerPos;
+        }
+        else
+        {
+            return;
+        }
+
+        // 使用界面字体和缩放。屏幕边缘处把整段文字保持在可见区域内。
+        Vector2 textSize = GUIStyle.SmallFont.MeasureString(feedback.Text);
+        Vector2 position = crosshairPosition - new Vector2(textSize.X * 0.5f, textSize.Y + 28f * GUI.Scale);
+        position.X = MathHelper.Clamp(position.X, 0f, Math.Max(0f, GameMain.GraphicsWidth - textSize.X));
+        position.Y = MathHelper.Clamp(position.Y, 0f, Math.Max(0f, GameMain.GraphicsHeight - textSize.Y));
+        GUIStyle.SmallFont.DrawString(spriteBatch, feedback.Text, position + Vector2.One, Color.Black);
+        GUIStyle.SmallFont.DrawString(spriteBatch, feedback.Text, position, feedback.Color);
     }
 #endif
 

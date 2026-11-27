@@ -49,6 +49,7 @@
 	<Missions file="%ModDir%/Content/ModContent/Missions/Missions.xml" />
 	<LocationTypes file="%ModDir%/Content/ModContent/Outpost/LocationTypes.xml" />
 	<NPCSets file="%ModDir%/Content/ModContent/NPCS/Npcs.xml" />
+	<NPCSets file="%ModDir%/Content/ModContent/NPCS/TutorialNpcs.xml" />
 	<OutpostConfig file="%ModDir%/Content/ModContent/Outpost/OutpostGenerationParameters.xml" />
 
 	<Character file="%ModDir%/Content/Characters/TMR-01驮兽/Tmr-01驮兽.xml" />

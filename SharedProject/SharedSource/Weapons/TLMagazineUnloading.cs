@@ -16,10 +16,44 @@ namespace TeraDeepOcean
     internal static class TLMagazineUnloading
     {
         private const string NoSpace = "物品栏放不下这次退出的弹药。";
+        // 退弹固定耗时，单位为秒。
+        private const float SecondsPerRound = 0.8f;
         // 记录已有散弹堆提交前后的发数，失败时用 Before 恢复。
         private readonly record struct StackChange(TLAmmoStackComponent Stack, int Before, int After);
         // 每条计划对应普通物品栏中一个已预留的空格。
         private readonly record struct NewStack(ItemPrefab Prefab, int Slot, int Count);
+        /// <summary>保存本次要退出的弹序，每个计时周期只退出当前匣顶一发。</summary>
+        private sealed record UnloadJob(Character Player, TLMagazineComponent Magazine, Identifier[] Rounds)
+        {
+            // Rounds 按匣底到匣顶排列，从数组末尾开始退出。
+            internal int NextRoundIndex = Rounds.Length - 1;
+            internal float TimeLeft = SecondsPerRound;
+        }
+        private static readonly List<UnloadJob> Jobs = new();
+
+        /// <summary>权威端检查弹匣是否有尚未结束的逐发退弹任务。</summary>
+        internal static bool IsUnloading(TLMagazineComponent magazine) => Jobs.Exists(job => job.Magazine == magazine);
+
+        /// <summary>同一角色压弹和退弹互斥，也不能同时操作两个弹匣。</summary>
+        internal static bool IsUnloading(Character player) => Jobs.Exists(job => job.Player == player);
+
+        /// <summary>把退弹进度交给同一套手部动作，空手由弹匣所在槽位决定。</summary>
+        internal static TLMagazineLoadingPose? GetLoadingPose(TLMagazineComponent magazine)
+        {
+            foreach (UnloadJob job in Jobs)
+            {
+                if (job.Magazine != magazine || job.Player.Inventory is not { } inventory) { continue; }
+
+                bool holdsWithRightHand = inventory.GetItemInLimbSlot(InvSlotType.RightHand) == magazine.Item;
+                return new TLMagazineLoadingPose(
+                    job.Player.ID,
+                    holdsWithRightHand,
+                    job.NextRoundIndex < job.Rounds.Length - 1,
+                    SecondsPerRound,
+                    Math.Clamp(job.TimeLeft, 0f, SecondsPerRound));
+            }
+            return null;
+        }
         /// <summary>在网络消息编号注册后调用一次。</summary>
         internal static void RegisterHandlers()
         {
@@ -36,7 +70,7 @@ namespace TeraDeepOcean
         private static void OnServerRequest(TLMagazineUnloadRequest request, Client sender)
         {
             if (sender is { InGame: true, NeedsMidRoundSync: false, Character: { } player } &&
-                TryUnload(player, request) is { } reason)
+                TryBeginUnload(player, request) is { } reason)
             {
                 Plugin.Network.SendToClient(sender, TLNetworkHeader.MagazineUnloadRejected,
                     new TLMagazineUnloadRejected(reason));
@@ -48,27 +82,150 @@ namespace TeraDeepOcean
         {
             if (GameMain.Client is { connected: true })
             {
+                if (Entity.FindEntityByID(request.MagazineId) is not Item item ||
+                    item.GetComponent<TLMagazineComponent>() is not { IsAmmoBusy: false } magazine)
+                {
+                    return;
+                }
+                TLMagazineHandling.MarkRequested(magazine);
                 Plugin.Network.Send(TLNetworkHeader.MagazineUnloadRequest, request);
             }
-            else if (GameMain.NetworkMember is null && TryUnload(player, request) is { } reason)
+            else if (GameMain.NetworkMember is null && TryBeginUnload(player, request) is { } reason)
             {
                 ShowRejection(reason);
             }
         }
         /// <summary>在原版 HUD 上显示本次退弹被拒绝的原因。</summary>
-        private static void ShowRejection(string reason) => GUI.AddMessage(reason, Color.OrangeRed, playSound: false);
+        private static void ShowRejection(string reason)
+        {
+            TLMagazineHandling.ClearPending();
+            GUI.AddMessage(reason, Color.OrangeRed, playSound: false);
+        }
 #endif
-        /// <summary>规划并提交退弹。成功返回 null，拒绝时返回原因。</summary>
-        private static string? TryUnload(Character player, TLMagazineUnloadRequest request)
+        /// <summary>检查互斥状态及整次操作所需空间，然后启动计时。</summary>
+        private static string? TryBeginUnload(Character player, TLMagazineUnloadRequest request)
+        {
+            if (Entity.FindEntityByID(request.MagazineId) is not Item item ||
+                item.GetComponent<TLMagazineComponent>() is not { } magazine)
+            {
+                return "请把弹匣拿在手里再退弹。";
+            }
+            if (TLMagazineHandLoading.IsLoading(player) ||
+                TLMagazineHandLoading.GetLoadingPose(magazine).HasValue ||
+                IsUnloading(player) || IsUnloading(magazine))
+            {
+                return "正在压弹或退弹，请先结束当前操作。";
+            }
+
+            // 退全部仍先检查整批容量。计时期间，提交每一发时还会重新检查空间。
+            string? reason = TryUnload(player, request, commit: false);
+            if (reason is not null) { return reason; }
+
+            Jobs.Add(new UnloadJob(player, magazine, magazine.CopyRoundsToUnload(request.UnloadAll)));
+            magazine.SyncAmmoState();
+            return null;
+        }
+
+        /// <summary>按固定间隔逐发退弹，中途失去持握或交互能力时停止。</summary>
+        internal static void Update(float deltaTime)
+        {
+            if (Jobs.Count == 0) { return; }
+            if (GameMain.NetworkMember is { IsClient: true } ||
+                GameMain.GameSession is not { IsRunning: true, RoundEnding: false } ||
+                Entity.Spawner is not { Removed: false })
+            {
+                Clear();
+                return;
+            }
+
+            for (int i = Jobs.Count - 1; i >= 0; i--)
+            {
+                UnloadJob job = Jobs[i];
+                Item item = job.Magazine.Item;
+                if (!TLMagazineHandLoading.CanUseHands(job.Player) || item.Removed || item.IsInRemoveQueue ||
+                    item.ParentInventory != job.Player.Inventory || !job.Player.HeldItems.Contains(item) ||
+                    !item.CanBeUnheld || !job.Player.CanInteractWith(item))
+                {
+                    RemoveJobAt(i);
+                    continue;
+                }
+
+                job.TimeLeft -= deltaTime;
+                if (job.TimeLeft > 0f) { continue; }
+
+                // 只提交当前这一发，失败时保留此前已退出的弹药，并停止后续退弹。
+                var request = new TLMagazineUnloadRequest(item.ID, job.Rounds[job.NextRoundIndex], false);
+                string? reason = TryUnload(job.Player, request, commit: true);
+                if (reason is not null)
+                {
+                    RemoveJobAt(i);
+                    NotifyRejection(job.Player, reason);
+                    continue;
+                }
+
+                // 成功退出一发后，复用压弹音效。已退出的弹药已放入普通物品栏。
+                TLMagazineLoadingSound.NotifyRoundTransferred(job.Magazine, job.Player, isLoading: false);
+                job.NextRoundIndex--;
+                if (job.NextRoundIndex < 0)
+                {
+                    RemoveJobAt(i);
+                    continue;
+                }
+                job.TimeLeft = SecondsPerRound;
+                // 同步下一发开始时的进度和已更新的弹药余量。
+                job.Magazine.SyncAmmoState();
+            }
+        }
+
+        /// <summary>取消该角色指定弹匣的任务，尚未完成计时的一发留在弹匣中。</summary>
+        internal static void Cancel(Character player, ushort magazineId)
+        {
+            for (int i = Jobs.Count - 1; i >= 0; i--)
+            {
+                if (Jobs[i].Player == player && Jobs[i].Magazine.Item.ID == magazineId)
+                {
+                    RemoveJobAt(i);
+                }
+            }
+        }
+
+        /// <summary>先移除任务，再同步忙碌状态，让按钮在任务结束后恢复。</summary>
+        private static void RemoveJobAt(int index)
+        {
+            TLMagazineComponent magazine = Jobs[index].Magazine;
+            Jobs.RemoveAt(index);
+            if (!magazine.Item.Removed && !magazine.Item.IsInRemoveQueue) { magazine.SyncAmmoState(); }
+        }
+
+        /// <summary>回合结束和插件卸载时释放任务引用。</summary>
+        internal static void Clear() => Jobs.Clear();
+
+        /// <summary>计时过程中空间不足或弹序改变时，向实际操作玩家提示一次。</summary>
+        private static void NotifyRejection(Character player, string reason)
+        {
+#if SERVER
+            Client? client = GameMain.Server?.ConnectedClients.FirstOrDefault(candidate => candidate.Character == player);
+            if (client is { InGame: true, NeedsMidRoundSync: false })
+            {
+                Plugin.Network.SendToClient(client, TLNetworkHeader.MagazineUnloadRejected,
+                    new TLMagazineUnloadRejected(reason));
+            }
+#elif CLIENT
+            if (GameMain.NetworkMember is null && player == Character.Controlled) { ShowRejection(reason); }
+#endif
+        }
+
+        /// <summary>规划退弹，commit 为 true 时提交。成功返回 null，拒绝时返回原因。</summary>
+        private static string? TryUnload(Character player, TLMagazineUnloadRequest request, bool commit)
         {
             if (GameMain.NetworkMember is { IsClient: true } ||
                 GameMain.GameSession is not { IsRunning: true, RoundEnding: false } ||
                 Entity.Spawner is not { Removed: false } spawner ||
-                player.Removed || player.IsIncapacitated || player.Stun > 0f ||
+                !TLMagazineHandLoading.CanUseHands(player) ||
                 player.Inventory is not { } inventory ||
                 Entity.FindEntityByID(request.MagazineId) is not Item item ||
                 item.Removed || item.IsInRemoveQueue || item.ParentInventory != inventory ||
-                !player.HeldItems.Contains(item) || !player.CanInteractWith(item) ||
+                !player.HeldItems.Contains(item) || !item.CanBeUnheld || !player.CanInteractWith(item) ||
                 item.GetComponent<TLMagazineComponent>() is not { } magazine)
             {
                 return "请把弹匣拿在手里再退弹。";
@@ -132,6 +289,9 @@ namespace TeraDeepOcean
                     left -= count;
                 }
             }
+            // 启动任务时只做容量检查。每发计时完成后才提交实际转移。
+            if (!commit) { return null; }
+
             // 容量已足够。先暂放新堆，再修改旧堆，最后才从弹匣删除弹序。
             var created = new List<Item>(newStacks.Count);
             int changedCount = 0;
@@ -203,7 +363,6 @@ namespace TeraDeepOcean
                 change.Stack.QueueRoundCountSync();
             }
 #endif
-            magazine.SyncAmmoState();
             return null;
         }
     }

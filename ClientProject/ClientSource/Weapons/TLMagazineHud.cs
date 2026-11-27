@@ -8,7 +8,7 @@ namespace TeraDeepOcean
 {
     public sealed partial class TLMagazineComponent
     {
-        // 按钮随组件复用。空匣时两个按钮仍可见，但不可点击。
+        // 按钮随组件复用。空匣、压弹、退弹和等待确认时禁用。
         private GUIButton? unloadOneButton;
         private GUIButton? unloadAllButton;
         /// <summary>双手都有弹匣时，优先显示右手弹匣的按钮。</summary>
@@ -30,7 +30,7 @@ namespace TeraDeepOcean
 
             if (GuiFrame is null) { CreateUnloadHud(); }
 
-            bool canUnload = !TopAmmoType.IsEmpty;
+            bool canUnload = !TopAmmoType.IsEmpty && !IsAmmoBusy;
             unloadOneButton!.Enabled = canUnload;
             unloadAllButton!.Enabled = canUnload;
             base.AddToGUIUpdateList(order);
@@ -56,7 +56,8 @@ namespace TeraDeepOcean
         private bool RequestUnload(bool all)
         {
             Identifier visibleTop = TopAmmoType;
-            if (Character.Controlled is { } player && GetHudMagazine(player) == Item && !visibleTop.IsEmpty)
+            if (Character.Controlled is { } player && GetHudMagazine(player) == Item &&
+                !visibleTop.IsEmpty && !IsAmmoBusy)
             {
                 TLMagazineUnloading.Request(player, new TLMagazineUnloadRequest(Item.ID, visibleTop, all));
             }

@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
 	<Override>
+    <SkillName.tl_loading>Reloading</SkillName.tl_loading>
 		<deconstructor.unknownitemsoutput>random items</deconstructor.unknownitemsoutput>
 		<entityname.safewallhangingmetalcrate>Safety wall-mounted metal box (improved)</entityname.safewallhangingmetalcrate>
 		<entitydescription.safewallhangingmetalcrate>A container for storing items that can be quickly placed on the wall, waterproof and fireproof. Now improved, it is cheaper and larger.</entitydescription.safewallhangingmetalcrate>

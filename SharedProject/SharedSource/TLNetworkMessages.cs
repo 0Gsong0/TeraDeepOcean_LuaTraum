@@ -40,6 +40,10 @@ namespace TeraDeepOcean
         // 可靠单发的开火意图和服务端结算结果。
         FirearmShotRequest = 37,
         FirearmShotReply = 38,
+        // 服务器通知客户端，一发子弹已成功压入或退出弹匣。
+        MagazineRoundTransferred = 39,
+        // 客户端请求取消自己的压弹或逐发退弹任务。
+        MagazineCancelRequest = 40,
     }
     // 提交配置和下发配置
     [NetworkSerialize]
