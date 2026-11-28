@@ -12,6 +12,7 @@ public partial class Plugin
         TLRotationPivotPicker.Init(HarmonyProvider.GetHarmony());
         TLAmmoStackDraw.Init(HarmonyProvider);
         TLAmmoSplitDrag.Init(HarmonyProvider.GetHarmony());
+        TLFirearmReloadClient.Init(HarmonyProvider.GetHarmony());
         TLTutorialSession.Init(HarmonyProvider.GetHarmony());
         InitCommand();
     }

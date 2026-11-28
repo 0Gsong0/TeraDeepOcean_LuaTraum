@@ -120,6 +120,7 @@
   <OutpostModule file="%ModDir%/Content/ModContent/Sub/赫利俄斯能源站.sub" />
 
 	<Text file="%ModDir%/Content/Texts/ChineseText.xml" />
+  <Text file="%ModDir%/Content/Texts/OldChineseText.xml" />
 	<Text file="%ModDir%/Content/Texts/EnglishText.xml" />
 	<Text file="%ModDir%/Content/Texts/English.xml" />
 </contentpackage>

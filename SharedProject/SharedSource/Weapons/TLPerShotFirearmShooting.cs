@@ -426,7 +426,8 @@ internal static class TLPerShotFirearmShooting
     /// <summary>检查枪械和角色的基本可用性，联机预检和权威端共用。</summary>
     private static RangedWeapon? GetUsableWeapon(Character player, Item gun)
     {
-        if (!player.CanInteract || player.IsRagdolled || gun.Removed || gun.IsInRemoveQueue ||
+        if (TLFirearmReload.IsBusy(player, gun) ||
+            !player.CanInteract || player.IsRagdolled || gun.Removed || gun.IsInRemoveQueue ||
             gun.Condition <= 0f || gun.body is null || gun.Submarine != player.Submarine ||
             !player.CanInteractWith(gun) || (gun.RequireAimToUse && !player.CanAim))
         {

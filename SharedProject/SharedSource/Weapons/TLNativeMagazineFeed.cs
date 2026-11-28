@@ -181,6 +181,12 @@ internal static class TLNativeMagazineFeed
     /// <summary>混装供弹槽有真正可发射的弹丸时才进入原版开火流程。</summary>
     private static bool BeforeWeaponUse(RangedWeapon __instance, Character? __1, ref bool __result)
     {
+        if (__1 is { } reloader && TLFirearmReload.IsBusy(reloader, __instance.Item))
+        {
+            __result = false;
+            return false;
+        }
+
         if (__instance.Item.GetComponent<TLFirearmComponent>() is not { FiringPath: TLFirearmFiringPath.Native } firearm ||
             firearm.GetMagazine()?.GetComponent<TLMagazineComponent>() is not { } magazine)
         {

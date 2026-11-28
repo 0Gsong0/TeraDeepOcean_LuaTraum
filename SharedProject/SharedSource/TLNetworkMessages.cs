@@ -44,6 +44,9 @@ namespace TeraDeepOcean
         MagazineRoundTransferred = 39,
         // 客户端请求取消自己的压弹或逐发退弹任务。
         MagazineCancelRequest = 40,
+        // 发起换匣与同步动作阶段。
+        FirearmReloadRequest = 41,
+        FirearmReloadState = 42,
     }
     // 提交配置和下发配置
     [NetworkSerialize]

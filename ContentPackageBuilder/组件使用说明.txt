@@ -1,0 +1,40 @@
+ 子弹堆
+<TLAmmoStackComponent capacity="60" roundcount="30" projectile="556NATO_B" />
+持握
+    <!-- holdpos 是相对肩部的持握位置，单位为游戏像素。非零值会把手抬到指定位置。 -->
+    <!-- holdangle 调整弹匣角度，单位为度。handle1 是手在弹匣上的握点，随物品 scale 缩放。 -->
+    <!-- aimable=false 保持弹匣的固定姿势，方便后续在匣口叠加压弹动作。 -->
+ <Holdable slots="Any,RightHand,LeftHand" holdpos="25,-12" holdangle="0"  handle1="0,-60" aimable="false" msg="ItemMsgPickUpSelect" />
+压弹组件
+<!--
+| `loadinghandready="-110,200"` | 空手准备和收回时的目标位置 |
+| `loadinghandtarget="0,155"` | 手靠近匣口后、开始下压前的目标位置 |
+| `loadinghandpressed="0,100"` | 完成压入时的目标位置 |
+| `loadingarmtorque="0.5"` | 上臂转向目标的力度倍率 |
+| `loadinghandtorque="0.5"` | 前臂和手掌转向目标的力度倍率 |-->
+<TLMagazineComponent capacity="30"
+                 allowedammo="tl_loose_556nato_ball,tl_loose_556nato_ap"
+                 rounds=""
+                 nativefeed="true"
+                 loadinghandready="-110,200"
+                 loadinghandtarget="0,155"
+                 loadinghandpressed="0,100"
+                 loadingarmtorque="3"
+                 loadinghandtorque="10"
+                 drawhudwhenequipped="true">
+武器组件 
+| `reloadanimation` | `true` | 启用换匣动画。 |
+| `reloadrest` | `1,5` | 左手平时扶枪的位置，伸手动作从这里开始。 |
+| `reloadcarry` | `-34,-64` | 离枪最远的持匣点。**想放大整体行程，先调这里。** |
+| `reloadalign` | `-1,-30` | 弹匣对准匣口、准备推入的位置。`X` 与 `reloadseat` 一致时，最后一段会沿匣口轴线移动。 |
+| `reloadseat` | `-1,-6` | 弹匣完全插到底的位置。应与同一把枪的 `<Containable itempos="-1,-6">` 一致，避免贴图切换时跳位。 |
+| `reloadgrip` | `0,-5` | 左手相对弹匣中心的握点。`Y` 更负时，手握得更靠弹匣底部。 |
+| `reloadreachseconds` | `0.38` | 左手伸出去取新匣或抓旧匣的时间。 |
+| `reloadstowseconds` | `0.64` | 旧匣从枪槽抽出并收向身体的时间。 |
+| `reloadinsertseconds` | `1.00` | 从举起新匣、对准到插到底的时间。 |
+<!--`PerShotSync` 走逐发请求和服务端确认，`Native` 放行原版 RangedWeapon.Use。省略配置时默认使用 PerShotSync-->
+<TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native"
+                    reloadanimation="true"
+                    reloadreachseconds="0.38" reloadstowseconds="0.64" reloadinsertseconds="1.00"
+                    reloadrest="1,5" reloadcarry="-34,-64" reloadalign="-1,-30"
+                    reloadseat="-1,-6" reloadgrip="0,-5" />

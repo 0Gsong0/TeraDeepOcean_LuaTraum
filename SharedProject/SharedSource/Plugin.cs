@@ -58,6 +58,7 @@ public partial class Plugin : IBarotraumaPlugin
         TLMagazineLoadingSound.RegisterHandlers();
         TLMagazineLoadingIk.Init(harmony);
         TLMagazineHandling.Init(harmony);
+        TLFirearmReload.Init(harmony);
         harmony.Patch(AccessTools.Method(typeof(GameSession), nameof(GameSession.Update), new[] { typeof(float) }),postfix: new HarmonyMethod(typeof(Plugin), nameof(TLUpdate)));
 
         InitProjectSpecific();
@@ -74,6 +75,7 @@ public partial class Plugin : IBarotraumaPlugin
         // UpdateRts：复用项目已有的 GameSession.Update 回调。
         TLMagazineHandLoading.Update(deltaTime);
         TLMagazineUnloading.Update(deltaTime);
+        TLFirearmReload.Update(deltaTime);
     }
 
     public void Dispose()
@@ -94,6 +96,7 @@ public partial class Plugin : IBarotraumaPlugin
         TLMagazineHandLoading.Clear();
         TLMagazineUnloading.Clear();
         TLMagazineHandling.Clear();
+        TLFirearmReload.Clear();
 #if CLIENT
         TLRotationPivotPicker.Cancel();
 #endif

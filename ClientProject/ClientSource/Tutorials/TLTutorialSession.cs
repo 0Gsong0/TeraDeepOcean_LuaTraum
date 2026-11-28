@@ -52,7 +52,7 @@ namespace TeraDeepOcean
                 Plugin.DebugConsole.NewMessage("请从单人主菜单启动训练。", Color.OrangeRed);
                 return;
             }
-            string path = Path.Combine(Plugin.ModDir, "Content", "Tutorials", "TLTraining.sub");
+            string path = Path.Combine(Plugin.ModDir, "Content", "ModContent", "Sub", "TLTraining.sub");
             if (!File.Exists(path))
             {
                 Plugin.DebugConsole.NewMessage($"找不到训练场景：{path}", Color.OrangeRed);

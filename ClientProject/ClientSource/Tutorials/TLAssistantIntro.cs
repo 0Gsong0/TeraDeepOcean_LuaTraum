@@ -81,7 +81,7 @@ namespace TeraDeepOcean
             // 欢迎标题和初始面板展示期间，让助理留在出生位置附近。
             Assistant.WalkTo(spawnMarker.WorldPosition, spawnHull);
             // voicePath 是配音在已安装模组目录中的实际路径。
-            string voicePath = Path.Combine(Plugin.ModDir, "Content", "Sounds", "Other", "哈气.ogg");
+            string voicePath = Path.Combine(Plugin.ModDir, "Content", "Sounds", "Other", "老吴.ogg");
             voice = File.Exists(voicePath) ? GameMain.SoundManager.LoadSound(voicePath) : null;
         }
         // 欢迎面板被玩家关闭时调用一次。

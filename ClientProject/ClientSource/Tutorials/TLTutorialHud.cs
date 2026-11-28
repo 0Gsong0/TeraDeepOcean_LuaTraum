@@ -17,12 +17,14 @@ namespace TeraDeepOcean
         private static Arrow? arrow;
         private static Panel? panel;
         private static bool readyForKey;
+        // 左键关闭面板后，继续拦住这次点击，直到松键那一帧结束。
+        private static bool consumeLeftUntilRelease;
         internal static void Init(Harmony harmony)
         {
             harmony.Patch(
-                AccessTools.DeclaredMethod(typeof(GUI), nameof(GUI.Draw),
-                    new[] { typeof(Camera), typeof(SpriteBatch) }),
-                postfix: new HarmonyMethod(typeof(TLTutorialHud), nameof(Draw)));
+                AccessTools.DeclaredMethod(typeof(GUI), nameof(GUI.DrawCursor),
+                    new[] { typeof(SpriteBatch)}),
+                prefix: new HarmonyMethod(typeof(TLTutorialHud), nameof(DrawBeforeCursor)));
 
             harmony.Patch(
                 AccessTools.PropertyGetter(typeof(GameMode), nameof(GameMode.Paused)),
@@ -32,6 +34,15 @@ namespace TeraDeepOcean
                 AccessTools.DeclaredMethod(typeof(PlayerInput), nameof(PlayerInput.Update),
                     new[] { typeof(double) }),
                 postfix: new HarmonyMethod(typeof(TLTutorialHud), nameof(ReadContinueKey)));
+        }
+        // __0 是原版 GUI.DrawCursor 收到的 SpriteBatch。
+        private static void DrawBeforeCursor(SpriteBatch __0)
+        {
+            // camera 是当前教程所在游戏场景的摄像机，用于计算箭头和面板锚点。
+            if (GameMain.GameScreen.Cam is { } camera)
+            {
+                Draw(camera, __0);
+            }
         }
         internal static void SetHeader(string title, string text)
         {
@@ -54,6 +65,7 @@ namespace TeraDeepOcean
             ClearArrow();
             panel = null;
             readyForKey = false;
+            consumeLeftUntilRelease = false;
         }
         private static void ApplyPause(GameMode __instance, ref bool __result)
         {
@@ -65,24 +77,35 @@ namespace TeraDeepOcean
         }
         private static void ReadContinueKey(ref bool ___allowInput)
         {
-            if (panel is not { } current || !TLTutorialSession.IsActive ||!GameMain.WindowActive || !___allowInput)
+            if (!TLTutorialSession.IsActive || !GameMain.WindowActive || !___allowInput)
             {
                 return;
             }
-            // 原版下次更新会重设 allowInput。这一帧由面板处理输入。
+            if (panel is null && !consumeLeftUntilRelease) { return; }
+            // leftHeld 表示当前是否按住左键。必须在关闭 allowInput 前读取。
+            bool leftHeld = PlayerInput.PrimaryMouseButtonHeld();
+            // 这次输入交给教程，避免关闭面板时点到下面的物品或按钮。
             ___allowInput = false;
-            bool keyDown = PlayerInput.GetKeyboardState.GetPressedKeys().Length > 0;
-            // 先等待原来按住的键松开，再接受一次新按键。
+            if (consumeLeftUntilRelease)
+            {
+                consumeLeftUntilRelease = leftHeld;
+                return;
+            }
+            if (panel is not { } current) { return; }
+            // continueHeld 表示当前是否按住任一键盘按键或鼠标左键。
+            bool continueHeld = PlayerInput.GetKeyboardState.GetPressedKeys().Length > 0 || leftHeld;
+            // 先等弹窗出现前已经按住的键和左键全部松开。
             if (!readyForKey)
             {
-                readyForKey = !keyDown;
+                readyForKey = !continueHeld;
                 return;
             }
-            if (!keyDown) { return; }
+            if (!continueHeld) { return; }
+            consumeLeftUntilRelease = leftHeld;
             panel = null;
             current.OnContinue?.Invoke();
         }
-        // __0 和 __1 分别是原版 GUI.Draw 的摄像机和 SpriteBatch。
+        // DrawBeforeCursor 把摄像机和 SpriteBatch 传给它，真正的 Harmony 入口是 DrawBeforeCursor。
         private static void Draw(Camera __0, SpriteBatch __1)
         {
             if (!TLTutorialSession.IsActive || GUI.PauseMenuOpen ||
@@ -122,7 +145,7 @@ namespace TeraDeepOcean
         }
         private static void DrawPanel(SpriteBatch batch, Panel current, Vector2 anchor, float scale)
         {
-            const string continueText = "按任意键继续";
+            const string continueText = "按任意键或鼠标左键继续";
             GUIFont font = GUIStyle.Font;
             float padding = 16f * scale;
             float gap = 10f * scale;

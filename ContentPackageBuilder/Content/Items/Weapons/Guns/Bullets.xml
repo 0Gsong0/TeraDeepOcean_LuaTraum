@@ -129,10 +129,24 @@
                        velocitymin="0" velocitymax="0" particleamount="1" colormultiplier="229,221,215,255" />
     </RangedWeapon>
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false">
-      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56" />
+      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56">
+        <StatusEffect type="OnInserted" target="This">
+          <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101换弹.ogg"
+                 range="500" volume="0.7" loop="false" />
+        </StatusEffect>
+        <StatusEffect type="OnRemoved" target="This">
+          <Sound file="Content/Items/Weapons/ShotgunLoad1.ogg"
+                 range="500" volume="0.7" loop="false" />
+        </StatusEffect>
+      </Containable>
     </ItemContainer>
     <!--`PerShotSync` 走逐发请求和服务端确认，`Native` 放行原版 RangedWeapon.Use。省略配置时默认使用 PerShotSync-->
-    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="PerShotSync" />
+    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="PerShotSync"
+                        reloadanimation="true" reloadverticalpath="true"
+                        reloadholdpos="44,2" reloadholdangle="-14"
+                        reloadreachseconds="0.38" reloadstowseconds="1" reloadinsertseconds="2.00"
+                        reloadrest="1,5" reloadcarry="0,-54" reloadalign="0,-18"
+                        reloadseat="-1,-6" reloadgrip="0,-5" />
   </Item>
 
   <!-- AK101 连发测试版。使用隐藏供弹槽把混装弹匣接入原版发射。 -->
@@ -163,8 +177,24 @@
     <!-- 新枪预装一个空混装弹匣，可取下后用现有散弹堆装填。 -->
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" SpawnWithId="tl_test_magazine_556"
                    containedstateindicatorstyle="bullet" containedstateindicatorslot="0">
-      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56" />
+      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56">
+        <!-- 弹匣成功插进枪槽时播放。先用模组已有的 AK101 换弹音频测试。 -->
+        <StatusEffect type="OnInserted" target="This">
+          <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101换弹.ogg"
+                 range="500" volume="0.7" loop="false" />
+        </StatusEffect>
+        <!-- 弹匣从枪槽取出时播放。先用原版已有的音频测试拔匣触发。 -->
+        <StatusEffect type="OnRemoved" target="This">
+          <Sound file="Content/Items/Weapons/ShotgunLoad1.ogg"
+                 range="500" volume="0.7" loop="false" />
+        </StatusEffect>
+      </Containable>
     </ItemContainer>
-    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native" />
+    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native"
+                        reloadanimation="true" reloadverticalpath="true"
+                        reloadholdpos="50,-5" reloadholdangle="-30"
+                        reloadreachseconds="0.38" reloadstowseconds="0.3" reloadinsertseconds="0.8"
+                        reloadrest="1,5" reloadcarry="-15,-54" reloadalign="0,-18"
+                        reloadseat="-1,-6" reloadgrip="0,-5" />
   </Item>
 </Items>

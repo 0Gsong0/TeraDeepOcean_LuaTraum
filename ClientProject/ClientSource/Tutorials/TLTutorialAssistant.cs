@@ -1,4 +1,4 @@
-using Barotrauma.Networking;
+﻿using Barotrauma.Networking;
 using Barotrauma.Sounds;
 
 namespace TeraDeepOcean
@@ -26,7 +26,7 @@ namespace TeraDeepOcean
 
         // text 是气泡和无线电聊天使用的台词。voice 是调用方预载和管理的可选配音。
         // 返回配音时长（秒），供章节安排接下来的动作。
-        internal float Speak(string text, Sound? voice = null)
+        internal float Speak(string text, Sound? voice = null, float volume = 1f)
         {
             if (Character.Removed) { return 0f; }
 
@@ -38,7 +38,11 @@ namespace TeraDeepOcean
                 crew.AddSinglePlayerChatMessage(Character.Name, text, channel, Character);
             }
             Character.ShowSpeechBubble(ChatMessage.MessageColor[(int)channel], text);
-            voice?.Play();
+            // 静音时仍显示台词，返回 0 让章节无需等待配音时长。
+            if (voice is null || !float.IsFinite(volume) || volume <= 0f) { return 0f; }
+            // gain 只影响这一次播放，保留音频资源本身的 BaseGain。
+            float gain = voice.BaseGain * Math.Min(volume, 10f);
+            voice?.Play(gain);
             return (float)(voice?.DurationSeconds ?? 0d);
         }
 
