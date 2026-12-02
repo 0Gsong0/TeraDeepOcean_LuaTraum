@@ -38,7 +38,7 @@ internal static class TLFirearmReloadClient
             : target.ParentInventory == inventory ? inventory.GetItemAt(target.SlotIndex) : null;
         TLFirearmReloadRequest request;
         if (dragged.ParentInventory == inventory && gun is not null &&
-            gun.GetComponent<TLFirearmComponent>() is { ReloadAnimationEnabled: true } targetFirearm &&
+            gun.GetComponent<TLFirearmComponent>() is { Reload: { Enabled: true } } targetFirearm &&
             IsEquipped(inventory, gun) &&
             (target.ParentInventory == inventory ||
              (targetFirearm.GetMagazineInventory() == target.ParentInventory && targetFirearm.MagazineSlot == target.SlotIndex)))
@@ -49,7 +49,7 @@ internal static class TLFirearmReloadClient
                  target.ParentInventory == inventory &&
                  target.SlotIndex >= 0 && target.SlotIndex < inventory.Capacity &&
                  inventory.SlotTypes[target.SlotIndex] == InvSlotType.Any &&
-                 sourceInventory.Container.Item.GetComponent<TLFirearmComponent>() is { ReloadAnimationEnabled: true } sourceFirearm &&
+                 sourceInventory.Container.Item.GetComponent<TLFirearmComponent>() is { Reload: { Enabled: true } } sourceFirearm &&
                  IsEquipped(inventory, sourceFirearm.Item) && sourceFirearm.GetMagazine() == dragged)
         {
             request = new TLFirearmReloadRequest(sourceFirearm.Item.ID, Entity.NullEntityID, target.SlotIndex);
@@ -99,12 +99,14 @@ internal static class TLFirearmReloadClient
         Vector2 handAnchor = hand.DrawPosition + Vector2.Transform(
             ConvertUnits.ToDisplayUnits(limb.PullJointLocalAnchorA), Matrix.CreateRotationZ(hand.DrawRotation));
         Vector2 onPath = gunBody.DrawPosition + TLFirearmReload.GetMagazineOffset(pose, gunBody.Dir, gunAngle);
-        Vector2 alignedGrip = onPath + TLFirearmReload.RotateOffset(pose.Firearm.ReloadGrip, gunBody.Dir, gunAngle);
+        // 两次对位共用配置中的握点，保持贴图和 IK 使用同一个位置。
+        Vector2 grip = pose.Firearm.Reload.Grip;
+        Vector2 alignedGrip = onPath + TLFirearmReload.RotateOffset(grip, gunBody.Dir, gunAngle);
         float gripDistance = Vector2.Distance(handAnchor, alignedGrip);
         float alignWeight = seatBlend * (1f - MathHelper.SmoothStep(0f, 1f,
             Math.Clamp((gripDistance - seatTolerance) / seatTolerance, 0f, 1f)));
         float drawAngle = MathHelper.SmoothStep(handAngle, gunAngle, alignWeight);
-        Vector2 inHand = handAnchor - TLFirearmReload.RotateOffset(pose.Firearm.ReloadGrip, gunBody.Dir, drawAngle);
+        Vector2 inHand = handAnchor - TLFirearmReload.RotateOffset(grip, gunBody.Dir, drawAngle);
         Vector2 position = Vector2.SmoothStep(inHand, onPath, alignWeight);
         SpriteEffects effects = gunBody.Dir < 0f && magazine.Prefab.CanSpriteFlipX
             ? SpriteEffects.FlipHorizontally

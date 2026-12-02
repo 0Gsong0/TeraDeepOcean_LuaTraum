@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!-- 固定安装的涡轮机测试物品。identifier 用于编辑器与控制台。 -->
+  <Item name="测试涡轮机"
+        identifier="tl_turbine_test"
+        category="Machine"
+        interactdistance="160">
+
+    <!-- 从涡轮模型渲染的静态图，用于编辑器和实时画面不可用时。 -->
+    <Sprite texture="%ModDir%/Content/3dComponent/Turbine.png"
+            sourcerect="0,0,225,225"
+            origin="0.5,0.5"
+            depth="0.8" />
+
+    <!-- ModelPath 从模组根目录算起。RotorNode 必须与 GLB 节点名完全一致。 -->
+    <TLTurbineTestComponent ModelPath="Content/3dComponent/Turbine.glb"
+                            RotorNode="Rotor"
+                            canbeselected="true"
+                            selectkey="Select">
+
+      <!-- 原版在玩家选中物品时显示这个面板，C# 在里面添加转速滑块。 -->
+      <GuiFrame relativesize="0.24,0.16"
+                minsize="320,140"
+                maxsize="460,200"
+                anchor="Center"
+                style="ItemUI"
+                draggable="false" />
+    </TLTurbineTestComponent>
+  </Item>
+</Items>

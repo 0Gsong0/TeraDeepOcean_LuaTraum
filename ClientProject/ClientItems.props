@@ -18,6 +18,13 @@
     <AssemblyName>$(ModName)$(BuildTarget)</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
+    <PackageReference Include="SharpGLTF.Runtime" Version="1.0.7" />
+    <None Update="ClientSource\3dComponent\SharpGLTF.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" TargetPath="SharpGLTF.LICENSE.txt" />
+    <Files Include="SharpGLTF.Core.dll;SharpGLTF.Runtime.dll;SharpGLTF.LICENSE.txt" />
+  </ItemGroup>
+
   <Target Name="CopyFiles" AfterTargets="Build">
     <ItemGroup>
       <FilesToCopy Include="$(TargetDir)$(TargetName).dll" />

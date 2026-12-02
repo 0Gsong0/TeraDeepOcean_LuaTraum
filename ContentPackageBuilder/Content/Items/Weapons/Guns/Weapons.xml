@@ -1,26 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="AK101突击步枪" identifier="tl_ak101_auto"
-        category="Weapon" tags="mediumitem,weapon,gun"
-        isshootable="true" requireaimtouse="true" scale="0.08">
-    <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/WeaponsIcon.png" sourcerect="0,0,242,115" origin="0.5,0.5" />
-    <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="4,-2,1889,408" depth="0.55" origin="0.5,0.5" />
-    <Body width="229" height="100" density="22" />
-    <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="57,-11" handle1="-385,-47" handle2="15,63" holdangle="-45" aimpos="72,-3" msg="ItemMsgPickUpSelect" />
-    <RangedWeapon reload="0.135" barrelpos="899,96" weapondamagemodifier="1" spread="5" unskilledspread="30" holdtrigger="true" drawhudwhenequipped="true" crosshairscale="0.25">
-      <Crosshair texture="Content/Items/Weapons/Crosshairs.png" sourcerect="0,256,256,256" />
-      <CrosshairPointer texture="Content/Items/Weapons/Crosshairs.png" sourcerect="256,256,256,256" />
-      <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101开火2.ogg" range="3000" type="OnUse"/>
-      <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101开火.ogg" range="3000" type="OnUse"/>
-      <ParticleEmitter particle="muzzleflash" anglemin="-14" anglemax="26" velocitymin="0" velocitymax="0" particleamount="1" colormultiplier="229,221,215,255" />
-      <RequiredItems items="tl_test_magazine_556" type="Contained" msg="ItemMsgAmmoRequired" />
-      <!--请勿使用<Use />。会导致原版固定弹种补弹，和插件争用同一格。-->
-    </RangedWeapon>
-    <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorstyle="bullet" containedstateindicatorslot="0">
-      <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56" />
-    </ItemContainer>
-    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native" />
-  </Item>
+  <!-- 同名的基础连发测试枪位于 Bullets.xml。保留此文件中的连发调校作为覆盖。 -->
+  <Override>
+  
+  </Override>
   <Item name="5.56×45mm 混装测试弹匣" identifier="tl_magazine_556" category="Weapon" tags="smallitem" maxstacksize="1" scale="0.08">
     <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="383,501,211,369" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="383,501,211,369" origin="0.5,0.5" />

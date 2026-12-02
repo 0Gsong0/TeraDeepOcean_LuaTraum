@@ -84,9 +84,9 @@ internal static class TLFirearmReload
 
     private static float Duration(TLFirearmComponent firearm, Phase phase) => phase switch
     {
-        Phase.ReachOld or Phase.ReachNew => firearm.ReloadReachSeconds,
-        Phase.StowOld => firearm.ReloadStowSeconds,
-        _ => firearm.ReloadInsertSeconds
+        Phase.ReachOld or Phase.ReachNew => firearm.Reload.ReachSeconds,
+        Phase.StowOld => firearm.Reload.StowSeconds,
+        _ => firearm.Reload.InsertSeconds
     };
 
     private static bool IsHeld(Character player, Item gun) =>
@@ -123,7 +123,7 @@ internal static class TLFirearmReload
         if (!RoundActive || Jobs.ContainsKey(player) ||
             player.Inventory is not { } playerInventory ||
             Entity.FindEntityByID(request.GunId) is not Item gun ||
-            gun.GetComponent<TLFirearmComponent>() is not { ReloadAnimationEnabled: true } firearm ||
+            gun.GetComponent<TLFirearmComponent>() is not { Reload: { Enabled: true } } firearm ||
             !CanAnimate(player, gun) || !player.CanInteractWith(gun) ||
             firearm.GetMagazineInventory() is not ItemInventory gunInventory ||
             !gunInventory.Container.AllowDragAndDrop)
@@ -216,7 +216,7 @@ internal static class TLFirearmReload
         }
         if (stage is not (Phase.ReachOld or Phase.StowOld or Phase.InsertNew or Phase.Inserted or Phase.ReachNew) ||
             Entity.FindEntityByID(state.GunId) is not Item gun ||
-            gun.GetComponent<TLFirearmComponent>() is not { ReloadAnimationEnabled: true } firearm)
+            gun.GetComponent<TLFirearmComponent>() is not { Reload: { Enabled: true } } firearm)
         {
             return;
         }
@@ -396,10 +396,10 @@ internal static class TLFirearmReload
     /// <summary>计算相对枪体中心的偏移，供手部 IK 和贴图共同使用。</summary>
     internal static Vector2 GetMagazineOffset(Pose pose, float direction, float angle)
     {
-        TLFirearmComponent firearm = pose.Firearm;
-        Vector2 seat = RotateOffset(firearm.ReloadSeat, direction, angle);
-        Vector2 carry = ResolvePathPoint(firearm, firearm.ReloadCarry, seat, direction, angle);
-        Vector2 align = ResolvePathPoint(firearm, firearm.ReloadAlign, seat, direction, angle);
+        TLFirearmReloadSettings settings = pose.Firearm.Reload;
+        Vector2 seat = RotateOffset(settings.Seat, direction, angle);
+        Vector2 carry = ResolvePathPoint(settings, settings.Carry, seat, direction, angle);
+        Vector2 align = ResolvePathPoint(settings, settings.Align, seat, direction, angle);
 
         if (pose.Stage == Phase.StowOld)
         {
@@ -407,14 +407,14 @@ internal static class TLFirearmReload
         }
 
         // 拿到新匣后在最低点稍作停留，再抬手插入。
-        float holdUntil = firearm.ReloadVerticalPath ? Math.Min(0.14f / firearm.ReloadInsertSeconds, 0.25f) : 0f;
+        float holdUntil = settings.VerticalPath ? Math.Min(0.14f / settings.InsertSeconds, 0.25f) : 0f;
         float progress = Math.Clamp((pose.Progress - holdUntil) / (1f - holdUntil), 0f, 1f);
         return SamplePath(carry, align, seat, progress, 0.58f);
     }
 
     private static Vector2 ResolvePathPoint(
-        TLFirearmComponent firearm, Vector2 point, Vector2 seat, float direction, float angle) =>
-        firearm.ReloadVerticalPath
+        TLFirearmReloadSettings settings, Vector2 point, Vector2 seat, float direction, float angle) =>
+        settings.VerticalPath
             ? seat + new Vector2(point.X * direction, point.Y)
             : RotateOffset(point, direction, angle);
 
@@ -434,14 +434,14 @@ internal static class TLFirearmReload
     private static void BeforeHoldItem(AnimController __instance, Item __1, ref Vector2 __3, ref bool __4, ref float __5)
     {
         if (GetPose(__instance.Character) is not { } pose || pose.Firearm.Item != __1 ||
-            pose.Firearm.ReloadHoldPosition is not { } position)
+            pose.Firearm.Reload.HoldPosition is not { } position)
         {
             return;
         }
 
         __3 = ConvertUnits.ToSimUnits(position);
         __4 = false;
-        __5 = pose.Firearm.ReloadHoldAngle;
+        __5 = pose.Firearm.Reload.HoldAngle;
     }
 
     private static void BeforeHandIK(
@@ -453,15 +453,15 @@ internal static class TLFirearmReload
             return;
         }
 
-        TLFirearmComponent firearm = pose.Firearm;
-        Vector2 rest = RotateOffset(firearm.ReloadRest, body.Dir, body.Rotation);
-        Vector2 seat = RotateOffset(firearm.ReloadSeat, body.Dir, body.Rotation);
-        Vector2 grip = RotateOffset(firearm.ReloadGrip, body.Dir, body.Rotation);
+        TLFirearmReloadSettings settings = pose.Firearm.Reload;
+        Vector2 rest = RotateOffset(settings.Rest, body.Dir, body.Rotation);
+        Vector2 seat = RotateOffset(settings.Seat, body.Dir, body.Rotation);
+        Vector2 grip = RotateOffset(settings.Grip, body.Dir, body.Rotation);
         Vector2 offset = pose.Stage switch
         {
             Phase.ReachOld => Vector2.SmoothStep(rest, seat + grip, pose.Progress),
             Phase.ReachNew => Vector2.SmoothStep(rest,
-                ResolvePathPoint(firearm, firearm.ReloadCarry, seat, body.Dir, body.Rotation) + grip, pose.Progress),
+                ResolvePathPoint(settings, settings.Carry, seat, body.Dir, body.Rotation) + grip, pose.Progress),
             _ => GetMagazineOffset(pose, body.Dir, body.Rotation) + grip
         };
         __1 = body.SimPosition + ConvertUnits.ToSimUnits(offset);

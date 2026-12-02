@@ -13,13 +13,18 @@ public partial class Plugin
         TLAmmoStackDraw.Init(HarmonyProvider);
         TLAmmoSplitDrag.Init(HarmonyProvider.GetHarmony());
         TLFirearmReloadClient.Init(HarmonyProvider.GetHarmony());
+        TLFirearmBoltAnimation.Init(HarmonyProvider.GetHarmony());
         TLTutorialSession.Init(HarmonyProvider.GetHarmony());
+        TL3DTestScene.Init(HarmonyProvider.GetHarmony());
+        TLTurbineTestComponent.Init(HarmonyProvider.GetHarmony());
         InitCommand();
     }
 
     partial void DisposeProjectSpecific()
     {
+        TL3DTestScene.Dispose();
         TLAmmoSplitDrag.Dispose();
+        TLFirearmBoltAnimation.Clear();
         TLRtsClient.Dispose();
         TLConfigMenuEntry.Dispose();
     }

@@ -112,7 +112,11 @@
     <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/WeaponsIcon.png"
                    sourcerect="0,0,242,115" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png"
-            sourcerect="4,-2,1889,408" depth="0.55" origin="0.5,0.5" />
+            sourcerect="4,0,1886,406" depth="0.55" origin="0.50079533,0.49753695" />
+    <DecorativeSprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101_B.png"
+                      sourcerect="4,0,1886,406" depth="0.5499998" origin="0.50079533,0.49753695" randomoffset="1,0" />
+    <DecorativeSprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101_C.png"
+                      sourcerect="4,0,1886,406" depth="0.5499996" origin="0.50079533,0.49753695" />
     <Body width="229" height="100" density="22" />
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true"
               holdpos="57,-11" handle1="-385,-47" handle2="15,63"
@@ -142,59 +146,58 @@
     </ItemContainer>
     <!--`PerShotSync` 走逐发请求和服务端确认，`Native` 放行原版 RangedWeapon.Use。省略配置时默认使用 PerShotSync-->
     <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="PerShotSync"
-                        reloadanimation="true" reloadverticalpath="true"
-                        reloadholdpos="44,2" reloadholdangle="-14"
-                        reloadreachseconds="0.38" reloadstowseconds="1" reloadinsertseconds="2.00"
-                        reloadrest="1,5" reloadcarry="0,-54" reloadalign="0,-18"
-                        reloadseat="-1,-6" reloadgrip="0,-5" />
+                        boltspriteindex="0" bolttravel="130" caseejectpos="-6,126">
+      <ReloadAnimation verticalpath="true"
+                       holdpos="44,2" holdangle="-14"
+                       reachseconds="0.38" stowseconds="1" insertseconds="2.00"
+                       rest="1,5" carry="0,-54" align="0,-18"
+                       seat="-1,-6" grip="0,-5" />
+    </TLFirearmComponent>
   </Item>
 
   <!-- AK101 连发测试版。使用隐藏供弹槽把混装弹匣接入原版发射。 -->
   <Item name="AK101 连发测试枪" identifier="tl_ak101_auto_test"
-        category="Weapon" tags="mediumitem,weapon,gun"
-        isshootable="true" requireaimtouse="true" scale="0.08">
-    <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/WeaponsIcon.png"
-                   sourcerect="0,0,242,115" origin="0.5,0.5" />
-    <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png"
-            sourcerect="4,-2,1889,408" depth="0.55" origin="0.5,0.5" />
+      category="Weapon" tags="mediumitem,weapon,gun"
+      isshootable="true" requireaimtouse="true" scale="0.08">
+    <InventoryIcon texture="%ModDir%/Content/Items/Weapons/Guns/FL/WeaponsIcon.png" sourcerect="0,0,242,115" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101.png" sourcerect="4,0,1886,406" depth="0.55" origin="0.5,0.5" />
     <Body width="229" height="100" density="22" />
-    <Holdable slots="Any,RightHand+LeftHand" controlpose="true"
-              holdpos="57,-11" handle1="-385,-47" handle2="15,63"
-              holdangle="-45" aimpos="72,-3" msg="ItemMsgPickUpSelect" />
-
-    <RangedWeapon reload="0.135" barrelpos="899,96" weapondamagemodifier="1"
-                  spread="5" unskilledspread="30" holdtrigger="true"
-                  drawhudwhenequipped="true" crosshairscale="0.25">
+    <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="57,-11" handle1="-385,-47" handle2="15,63" holdangle="-45" aimpos="72,-3" msg="ItemMsgPickUpSelect" />
+    <RangedWeapon reload="0.135" barrelpos="899,96" weapondamagemodifier="1" spread="5" unskilledspread="30" holdtrigger="true" drawhudwhenequipped="true" crosshairscale="0.25">
       <Crosshair texture="Content/Items/Weapons/Crosshairs.png" sourcerect="0,256,256,256" />
       <CrosshairPointer texture="Content/Items/Weapons/Crosshairs.png" sourcerect="256,256,256,256" />
-      <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101开火2.ogg" range="3000" type="OnUse"/>
-      <ParticleEmitter particle="muzzleflash" anglemin="-14" anglemax="26"
-                       velocitymin="0" velocitymax="0" particleamount="1" colormultiplier="229,221,215,255" />
+      <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101开火2.ogg" range="3000" type="OnUse" selectionmode="All"/>
+      <Sound file="%ModDir%/Content/Sounds/Weapons/弹壳落地.1.ogg" range="3000" type="OnUse"/>
+      <ParticleEmitter particle="muzzleflash" anglemin="-14" anglemax="26" velocitymin="0" velocitymax="0" particleamount="1" colormultiplier="229,221,215,255" />
       <RequiredItems items="tl_test_magazine_556" type="Contained" msg="ItemMsgAmmoRequired" />
       <!--请勿使用<Use />。会导致原版固定弹种补弹，和插件争用同一格。-->
     </RangedWeapon>
-
-    <!-- 新枪预装一个空混装弹匣，可取下后用现有散弹堆装填。 -->
-    <ItemContainer capacity="1" maxstacksize="1" hideitems="false" SpawnWithId="tl_test_magazine_556"
-                   containedstateindicatorstyle="bullet" containedstateindicatorslot="0">
+    <ItemContainer capacity="1" maxstacksize="1" hideitems="false"  containedstateindicatorstyle="bullet" containedstateindicatorslot="0">
       <Containable items="tl_test_magazine_556" itempos="-1,-6" depth="0.56">
         <!-- 弹匣成功插进枪槽时播放。先用模组已有的 AK101 换弹音频测试。 -->
         <StatusEffect type="OnInserted" target="This">
-          <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101换弹.ogg"
-                 range="500" volume="0.7" loop="false" />
+          <Sound file="%ModDir%/Content/Items/Weapons/Guns/FL/AK101换弹.ogg" range="500" volume="0.7" loop="false" />
         </StatusEffect>
         <!-- 弹匣从枪槽取出时播放。先用原版已有的音频测试拔匣触发。 -->
         <StatusEffect type="OnRemoved" target="This">
-          <Sound file="Content/Items/Weapons/ShotgunLoad1.ogg"
-                 range="500" volume="0.7" loop="false" />
+          <Sound file="Content/Items/Weapons/ShotgunLoad1.ogg" range="500" volume="0.7" loop="false" />
         </StatusEffect>
       </Containable>
     </ItemContainer>
-    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native"
-                        reloadanimation="true" reloadverticalpath="true"
-                        reloadholdpos="50,-5" reloadholdangle="-30"
-                        reloadreachseconds="0.38" reloadstowseconds="0.3" reloadinsertseconds="0.8"
-                        reloadrest="1,5" reloadcarry="-15,-54" reloadalign="0,-18"
-                        reloadseat="-1,-6" reloadgrip="0,-5" />
+    <TLFirearmComponent magazinecontainerindex="0" magazineslot="0" firingpath="Native">
+      <ReloadAnimation verticalpath="true"
+                       holdpos="50,-5" holdangle="-30"
+                       reachseconds="0.38" stowseconds="0.3" insertseconds="0.8"
+                       rest="1,5" carry="-15,-54" align="0,-18"
+                       seat="-1,-6" grip="0,-5" />
+      <!-- travel 是枪机向后移动的距离，单位为原始贴图像素。 -->
+      <BoltAnimation travel="130">
+        <MovingSprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101_B.png" sourcerect="4,0,1886,406" origin="0.5,0.5"  position="0,0" />
+        <!-- 遮挡层画在枪机上方，位置固定。没有遮挡图的武器可以省略此节点。 -->
+        <CoverSprite texture="%ModDir%/Content/Items/Weapons/Guns/FL/AK101_C.png" sourcerect="4,0,1886,406" origin="0.5,0.5" position="0,0" />
+        <!--抛壳位置： position 相对枪身原点，X 朝枪口为正，Y 朝上为正。 -->
+        <CaseEjection position="-6,126" />
+      </BoltAnimation>
+    </TLFirearmComponent>
   </Item>
 </Items>

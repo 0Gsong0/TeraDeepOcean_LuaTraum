@@ -20,20 +20,8 @@ namespace TeraDeepOcean
         // 上述容器里用来存放弹匣的格子，从 0 开始。
         internal int MagazineSlot { get; }
 
-        // 启用竖直路径后，carry 和 align 改为相对入匣点的世界方向偏移。
-        internal bool ReloadAnimationEnabled { get; }
-        internal bool ReloadVerticalPath { get; }
-        internal float ReloadReachSeconds { get; }
-        internal float ReloadStowSeconds { get; }
-        internal float ReloadInsertSeconds { get; }
-        // 与 Holdable 的 holdpos、holdangle 同单位，仅在换匣动作期间使用。
-        internal Vector2? ReloadHoldPosition { get; }
-        internal float ReloadHoldAngle { get; }
-        internal Vector2 ReloadRest { get; }
-        internal Vector2 ReloadCarry { get; }
-        internal Vector2 ReloadAlign { get; }
-        internal Vector2 ReloadSeat { get; }
-        internal Vector2 ReloadGrip { get; }
+        // 换匣参数由共享配置类读取，客户端和服务端使用相同的阶段时长。
+        internal TLFirearmReloadSettings Reload { get; }
 
         /// <summary>从武器 XML 的 firingpath 属性读取，旧配置默认使用 PerShotSync。</summary>
         internal TLFirearmFiringPath FiringPath { get; }
@@ -44,6 +32,8 @@ namespace TeraDeepOcean
 #if CLIENT
         // 本机根据最近一次请求估算的冷却，权威端仍以 NextShotTime 为准。
         internal double NextLocalShotTime { get; set; }
+        // 当前武器的枪机与抛壳配置。没有 BoltAnimation 子节点时为 null。
+        internal TLFirearmBoltSettings? BoltAnimation { get; private set; }
 #endif
 
         /// <summary>从枪械预制体读取弹匣槽和发射路径。</summary>
@@ -51,33 +41,15 @@ namespace TeraDeepOcean
         {
             magazineContainerIndex = element.GetAttributeInt("magazinecontainerindex", 0);
             MagazineSlot = element.GetAttributeInt("magazineslot", 0);
-            ReloadAnimationEnabled = element.GetAttributeBool("reloadanimation", false);
-            ReloadVerticalPath = element.GetAttributeBool("reloadverticalpath", false);
-            ReloadReachSeconds = ReadReloadSeconds(element, "reloadreachseconds", 0.20f, 0.10f);
-            ReloadStowSeconds = ReadReloadSeconds(element, "reloadstowseconds", 0.32f, 0.10f);
-            ReloadInsertSeconds = ReadReloadSeconds(element, "reloadinsertseconds", 0.70f, 0.25f);
-            if (element.GetAttribute("reloadholdpos") is not null)
-            {
-                Vector2 position = element.GetAttributeVector2("reloadholdpos", Vector2.Zero);
-                if (MathUtils.IsValid(position) && position != Vector2.Zero) { ReloadHoldPosition = position; }
-            }
-            float holdAngle = element.GetAttributeFloat("reloadholdangle", 0f);
-            ReloadHoldAngle = float.IsFinite(holdAngle) ? MathHelper.ToRadians(holdAngle) : 0f;
-            ReloadRest = element.GetAttributeVector2("reloadrest", new Vector2(1f, 5f));
-            ReloadCarry = element.GetAttributeVector2("reloadcarry", new Vector2(-16f, -24f));
-            ReloadAlign = element.GetAttributeVector2("reloadalign", new Vector2(-1f, -18f));
-            ReloadSeat = element.GetAttributeVector2("reloadseat", new Vector2(-1f, -6f));
-            ReloadGrip = element.GetAttributeVector2("reloadgrip", new Vector2(0f, -5f));
+            Reload = TLFirearmReloadSettings.Read(element);
 
             TLFirearmFiringPath path = element.GetAttributeEnum("firingpath", TLFirearmFiringPath.PerShotSync);
             FiringPath = Enum.IsDefined(path) ? path : TLFirearmFiringPath.PerShotSync;
-        }
-
-        // 防止错误的秒数使动作无法推进或瞬间完成。
-        private static float ReadReloadSeconds(ContentXElement element, string attribute, float fallback, float minimum)
-        {
-            float seconds = element.GetAttributeFloat(attribute, fallback);
-            return float.IsFinite(seconds) ? Math.Clamp(seconds, minimum, 5f) : fallback;
+#if CLIENT
+            float boltTravel = element.GetAttributeFloat("bolttravel", 0f);
+            // 把父节点交给配置类，由它向下查找 BoltAnimation 和内部贴图节点。
+            BoltAnimation = TLFirearmBoltSettings.Read(element);
+#endif
         }
 
         /// <summary>返回当前槽中的弹匣物品。空槽或无效下标返回 null。</summary>
@@ -91,5 +63,14 @@ namespace TeraDeepOcean
             // inventory 是待检查的枪内物品栏。读取前确认格子存在。
             return container?.Inventory is { } inventory && MagazineSlot < inventory.Capacity ? inventory : null;
         }
+#if CLIENT
+        /// <summary>武器组件销毁时释放枪机贴图，再执行原版组件清理。</summary>
+        public override void RemoveComponentSpecific()
+        {
+            BoltAnimation?.Dispose();
+            BoltAnimation = null;
+            base.RemoveComponentSpecific();
+        }
+#endif
     }
 }

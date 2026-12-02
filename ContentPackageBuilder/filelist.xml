@@ -31,6 +31,7 @@
 	<Item file="%ModDir%/Content/UI/Prefabs/Poster.xml" />
 	<Item file="%ModDir%/Content/Builtin/HydroponicTank/Items/Items.xml" />
 	<Item file="%ModDir%/Content/Items/Cyb/CybSounds.xml" />
+  <Item file="%ModDir%/Content/3dComponent/test.xml" />
 
 	<Particles file="%ModDir%/Content/UI/Particles/Particles.xml" />
 	<Structure file="%ModDir%/Content/UI/Prefabs/StructurePrefabs.xml" />
